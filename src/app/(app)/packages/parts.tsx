@@ -16,6 +16,8 @@ export type PkgItem = {
   notes: string | null;
   done_when: string | null;
   client_facing: boolean;
+  client_text?: string | null;
+  client_text_no_notes?: string | null;
 };
 
 function ItemFields({ it, sections }: { it?: PkgItem; sections: string[] }) {
@@ -52,6 +54,18 @@ function ItemFields({ it, sections }: { it?: PkgItem; sections: string[] }) {
       <label className="flex items-center gap-2 text-xs text-muted">
         <input type="checkbox" name="client_facing" defaultChecked={it?.client_facing} className="h-4 w-4" /> Client sees this
       </label>
+      <input
+        name="client_text"
+        defaultValue={it?.client_text ?? ""}
+        placeholder="What the client reads when it's done, e.g. We published new posts and photos on your Google Business Profile."
+        className="field sm:col-span-6"
+      />
+      <input
+        name="client_text_no_notes"
+        defaultValue={it?.client_text_no_notes ?? ""}
+        placeholder="Optional: what the client reads if the month's item has no notes, e.g. No issues needed fixing."
+        className="field sm:col-span-6"
+      />
     </div>
   );
 }
@@ -95,6 +109,12 @@ export function ItemRow({ it, sections }: { it: PkgItem; sections: string[] }) {
             .filter(Boolean)
             .join(" · ")}
         </span>
+        {it.client_facing && it.kind === "check" && (
+          <span className={`mt-0.5 block text-xs ${it.client_text ? "text-green-d" : "text-amber-700"}`}>
+            {it.client_text ? `Client reads: ${it.client_text}` : "No client wording yet: the report shows the checklist name. Click Edit to add it."}
+            {it.client_text_no_notes && <span className="block text-muted">If no notes: {it.client_text_no_notes}</span>}
+          </span>
+        )}
       </span>
       <span className="flex shrink-0 gap-3 text-xs text-muted">
         <button className="hover:text-ink" onClick={() => setEditing(true)}>

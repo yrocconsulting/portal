@@ -114,6 +114,8 @@ async function publish(page) {
   await gbp.locator("button:has-text('+ Add links/notes')").click();
   await gbp.locator("textarea").nth(1).fill("INTERNAL: client was slow to send photos");
   await page.locator("li", { hasText: "Improve AI readability & on-page signals" }).locator("button:text-is('Done')").click();
+  await page.locator("li", { hasText: "Check technical health & resolve meaningful issues" }).locator("button:text-is('Done')").click();
+  await page.locator("li", { hasText: "Compile monthly deliverables & wins" }).locator("button:text-is('Done')").click();
   await page.fill("#wins", "Now recommended by ChatGPT and Gemini for blast freezing in DFW\nNew blast freezing page is live");
   await page.fill("#next_priorities", "Add a cold storage pricing guide.");
   // Press release: a link (pasted without https://) on the PR task is enough, even if it isn't ticked done.
@@ -219,7 +221,11 @@ async function publish(page) {
   ok(body.includes("5") && body.includes("total appearances in AI answers"), "per-platform counts on the prompt cards");
   ok(body.includes("Now recommended by ChatGPT and Gemini") && body.includes("Great month, thanks for the photos!"), "wins and message shown");
   ok(body.includes("Blast freezing Fort Worth page") && (await c.isVisible("a.lk[href*='blast-freezing']")), "actions with links");
-  ok(body.includes("Publish GBP content & media") && body.includes("Improve AI readability & on-page signals"), "completed client-facing tasks");
+  ok(body.includes("We published new posts and photos on your Google Business Profile.") && body.includes("We made your pages easier for Google and AI tools to understand"), "completed work in client wording");
+  ok(!body.includes("Publish GBP content & media") && !body.includes("Improve AI readability & on-page signals"), "never our checklist wording");
+  ok(body.includes("We checked your website's technical health. No issues needed fixing."), "technical check with no notes: no issues needed fixing");
+  ok(!body.includes("Compile monthly deliverables") && !body.includes("Month-End Reporting"), "month-end reporting is for our records only");
+  ok(!body.includes("INTERNAL: client was slow"), "notes never shown");
   ok(!body.includes("Review monthly performance"), "internal tasks (white rows) never shown, even when done");
   ok(body.includes("Who offers blast freezing near Fort Worth?") && !body.includes("Cheapest freezer rental?"), "only prompts AI recommends them for");
   ok(!(await c.isVisible("svg[aria-label^='Daily Google clicks']")) && !body.includes("More people are finding you on Google"), "Search Console hidden: clicks are down this month (auto)");

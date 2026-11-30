@@ -22,6 +22,8 @@ function itemFields(fd: FormData) {
     notes: str(fd, "notes"),
     done_when: str(fd, "done_when"),
     client_facing: fd.get("client_facing") === "on",
+    client_text: str(fd, "client_text"),
+    client_text_no_notes: str(fd, "client_text_no_notes"),
   };
 }
 

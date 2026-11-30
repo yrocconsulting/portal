@@ -72,6 +72,22 @@ async function signIn(page, email) {
   await page.waitForTimeout(800);
   ok(sql("select matched_by from lf_locations where place_id='ChIJbakery'") === "admin", "admin choice saved");
 
+  // 3b. Remove a location the account uses for other things: hidden, unmatched, scans no longer pulled; restore brings it back.
+  page.once("dialog", (d) => d.accept());
+  await page.locator("tr", { hasText: "Corner Bakery Test" }).locator("button:has-text('Remove')").click();
+  await page.waitForSelector("summary:has-text('Hidden (1)')");
+  ok((await page.locator("tbody tr", { hasText: "Corner Bakery Test" }).count()) === 0, "removed location leaves the list");
+  ok(sql("select hidden::text || coalesce(client_id::text,'none') from lf_locations where place_id='ChIJbakery'") === "truenone", "hidden and unmatched");
+  await page.click("button:has-text('Sync now')");
+  await page.waitForSelector("text=/Synced 2 locations/");
+  ok(sql("select hidden::text from lf_locations where place_id='ChIJbakery'") === "true", "sync keeps it hidden");
+  await page.click("summary:has-text('Hidden (1)')");
+  await page.click("[data-hidden-locations] button:has-text('Restore')");
+  await page.waitForSelector("tbody tr:has-text('Corner Bakery Test')");
+  ok(sql("select hidden::text from lf_locations where place_id='ChIJbakery'") === "false", "restore brings it back");
+  await page.locator("tr", { hasText: "Corner Bakery Test" }).locator("select").selectOption(frigi);
+  await page.waitForTimeout(800);
+
   // 4. Daily cron: only recent scans again, and picks up a new one.
   await fetch(`${LF}/__test/scan`, { method: "POST", body: JSON.stringify({ keyword: "cold storage fort worth", solv: 92 }) });
   await fetch(`${LF}/__test/scan`, { method: "POST", body: JSON.stringify({ keyword: "pallet storage", solv: 10, processing: true }) });

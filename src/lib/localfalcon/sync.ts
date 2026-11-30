@@ -62,7 +62,7 @@ export async function syncLocalFalcon(): Promise<LfSyncResult> {
     const [{ data: clients }, { data: gbp }, { data: existing }, { data: last }] = await Promise.all([
       db.from("clients").select("id, domain, website").neq("status", "former"),
       db.from("gbp_locations").select("name, client_id").not("client_id", "is", null),
-      db.from("lf_locations").select("place_id, client_id, matched_by"),
+      db.from("lf_locations").select("place_id, client_id, matched_by, hidden"),
       db.from("lf_scans").select("scanned_at").order("scanned_at", { ascending: false }).limit(1).maybeSingle(),
     ]);
     const byDomain = new Map<string, string>();
@@ -88,8 +88,9 @@ export async function syncLocalFalcon(): Promise<LfSyncResult> {
       const viaDomain = domain ? byDomain.get(domain) : undefined;
       // Every row carries client_id and matched_by: in a bulk upsert a missing column is written as null,
       // which would wipe an admin's choice.
-      const match =
-        prev?.matched_by === "admin"
+      const match = prev?.hidden
+        ? { client_id: null, matched_by: null }
+        : prev?.matched_by === "admin"
           ? { client_id: prev.client_id as string | null, matched_by: "admin" }
           : viaGbp
             ? { client_id: viaGbp, matched_by: "gbp" }
@@ -103,6 +104,7 @@ export async function syncLocalFalcon(): Promise<LfSyncResult> {
         website: p.website,
         domain,
         gbp_location: gbpName,
+        hidden: prev?.hidden ?? false,
         last_synced_at: new Date().toISOString(),
         ...match,
       };
@@ -115,8 +117,9 @@ export async function syncLocalFalcon(): Promise<LfSyncResult> {
 
     const { data: had } = reports.length ? await db.from("lf_scans").select("report_key").in("report_key", reports.map((r) => r.report_key)) : { data: [] };
     const hadSet = new Set((had ?? []).map((h) => h.report_key));
+    const hiddenPlaces = new Set((existing ?? []).filter((e) => e.hidden).map((e) => e.place_id));
     const scans = reports
-      .filter((r) => r.report_key && r.place_id && r.keyword)
+      .filter((r) => r.report_key && r.place_id && r.keyword && !hiddenPlaces.has(r.place_id))
       .map((r) => ({
         report_key: r.report_key,
         place_id: r.place_id,
@@ -144,8 +147,9 @@ export async function syncLocalFalcon(): Promise<LfSyncResult> {
     out.newScans = scans.filter((s) => !hadSet.has(s.report_key)).length;
 
     // Full reports for scans without details yet, newest first, a batch per sync (older ones fill in over the next days).
-    const { data: todo } = await db.from("lf_scans").select("report_key, place_id").is("details_at", null).order("scanned_at", { ascending: false }).limit(80);
-    for (const t of todo ?? []) {
+    const { data: todoAll } = await db.from("lf_scans").select("report_key, place_id").is("details_at", null).order("scanned_at", { ascending: false }).limit(1000);
+    const todo = (todoAll ?? []).filter((t) => !hiddenPlaces.has(t.place_id)).slice(0, 80);
+    for (const t of todo) {
       try {
         const d = await getReport(t.report_key);
         if (!d) continue; // still processing

@@ -50,6 +50,8 @@ marketing site (`yrocconsulting/staging`). Users: internal staff (1 to 5 people)
   into `lf_scans.grid` (rank per point) and `competitors` (top 12, client flagged). Scan page
   `/clients/[id]/local/[report_key]`: map image (`image`, ranks on a Google map), scan timeline, grid
   breakdown (`src/lib/localfalcon/buckets.ts`, shared with the client report), competitors, explanation.
+  Admins can Remove (hide) locations the account uses for other things (`lf_locations.hidden`): kept hidden
+  by the sync, never matched, their scans no longer pulled; restorable from Hidden.
   Tests: `tests/mock-localfalcon.cjs` (port 4050, LOCALFALCON_API_BASE) and `tests/e2e-localfalcon.cjs`.
 - AI visibility: the website repo's Monday `ai-stats` job posts full ProRankTracker results to
   `/api/prt/ingest` (secret `PRT_INGEST_SECRET` here, `PORTAL_INGEST_SECRET` there). Results are stored

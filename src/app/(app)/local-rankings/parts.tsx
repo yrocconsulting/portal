@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { setLocationClient, syncLocalFalconNow } from "./actions";
+import { setLocationClient, setLocationHidden, syncLocalFalconNow } from "./actions";
 
 export function SyncButton() {
   const [pending, start] = useTransition();
@@ -13,6 +13,23 @@ export function SyncButton() {
       </button>
       {msg && <span className={`max-w-md text-right text-xs ${msg.error ? "text-red-700" : "text-green-d"}`}>{msg.error ?? msg.message}</span>}
     </span>
+  );
+}
+
+export function HideButton({ placeId, name, hidden }: { placeId: string; name: string; hidden: boolean }) {
+  const [pending, start] = useTransition();
+  return (
+    <button
+      className={`text-xs ${hidden ? "text-green-d hover:underline" : "text-muted hover:text-red-700"}`}
+      disabled={pending}
+      aria-label={`${hidden ? "Restore" : "Remove"} ${name}`}
+      onClick={() => {
+        if (hidden || confirm(`Remove ${name} from this list? It stays in Local Falcon; the portal just stops showing it and its scans. You can restore it from Hidden at the bottom.`))
+          start(() => setLocationHidden(placeId, !hidden));
+      }}
+    >
+      {pending ? "..." : hidden ? "Restore" : "Remove"}
+    </button>
   );
 }
 

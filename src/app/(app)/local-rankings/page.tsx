@@ -5,7 +5,7 @@ import { requireStaff } from "@/lib/auth";
 import { fmtDate, timeAgo } from "@/lib/format";
 import { lfConfigured } from "@/lib/localfalcon/api";
 import { createClient } from "@/lib/supabase/server";
-import { ClientPicker, SyncButton } from "./parts";
+import { ClientPicker, HideButton, SyncButton } from "./parts";
 
 export const metadata: Metadata = { title: "Local rankings" };
 export const maxDuration = 300;
@@ -19,7 +19,7 @@ export default async function LocalRankingsPage() {
   const db = await createClient();
   const [{ data: setting }, { data: locs }, { data: clients }, { data: scans }] = await Promise.all([
     isAdmin ? db.from("app_settings").select("value").eq("key", "lf_sync").maybeSingle() : Promise.resolve({ data: null }),
-    db.from("lf_locations").select("place_id, name, address, website, client_id, matched_by, client:clients(id, name, white_label)").order("name"),
+    db.from("lf_locations").select("place_id, name, address, website, client_id, matched_by, hidden, client:clients(id, name, white_label)").order("name"),
     db.from("clients").select("id, name").neq("status", "former").order("name"),
     db.from("lf_scans").select("place_id, keyword, scanned_at, solv").order("scanned_at", { ascending: false }).limit(5000),
   ]);
@@ -33,7 +33,9 @@ export default async function LocalRankingsPage() {
     p.latest ??= s.scanned_at;
     per.set(s.place_id, p);
   }
-  const unmatched = (locs ?? []).filter((l) => !l.client_id).length;
+  const shown = (locs ?? []).filter((l) => !l.hidden);
+  const hidden = (locs ?? []).filter((l) => l.hidden);
+  const unmatched = shown.filter((l) => !l.client_id).length;
 
   return (
     <div className="mx-auto max-w-[1440px] space-y-6">
@@ -73,7 +75,7 @@ export default async function LocalRankingsPage() {
 
       <section className="card overflow-x-auto">
         <header className="flex items-center justify-between border-b border-line px-4 py-3">
-          <h2 className="font-semibold">Locations ({(locs ?? []).length})</h2>
+          <h2 className="font-semibold">Locations ({shown.length})</h2>
           {unmatched > 0 && <span className="text-xs text-amber-700">{unmatched} not matched to a client</span>}
         </header>
         <table className="w-full text-sm">
@@ -84,10 +86,11 @@ export default async function LocalRankingsPage() {
               <th className="px-4 py-2 text-right font-medium">Keywords</th>
               <th className="px-4 py-2 text-right font-medium">Scans</th>
               <th className="px-4 py-2 font-medium">Latest scan</th>
+              {isAdmin && <th className="px-4 py-2" />}
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {(locs ?? []).map((l) => {
+            {shown.map((l) => {
               const c = l.client as unknown as { id: string; name: string; white_label: boolean } | null;
               const p = per.get(l.place_id);
               return (
@@ -118,18 +121,39 @@ export default async function LocalRankingsPage() {
                   <td className="px-4 py-2 text-right">{p?.keywords.size ?? 0}</td>
                   <td className="px-4 py-2 text-right">{p?.scans ?? 0}</td>
                   <td className="px-4 py-2 text-xs text-muted">{p?.latest ? fmtDate(p.latest) : "none yet"}</td>
+                  {isAdmin && (
+                    <td className="px-4 py-2 text-right">
+                      <HideButton placeId={l.place_id} name={l.name} hidden={false} />
+                    </td>
+                  )}
                 </tr>
               );
             })}
-            {!locs?.length && (
+            {!shown.length && (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-muted">
+                <td colSpan={isAdmin ? 6 : 5} className="px-4 py-8 text-center text-muted">
                   No locations yet. {isAdmin ? (configured ? "Click Sync now." : "Add the API key first.") : "An admin needs to sync Local Falcon."}
                 </td>
               </tr>
             )}
           </tbody>
         </table>
+        {hidden.length > 0 && (
+          <details className="border-t border-line" data-hidden-locations>
+            <summary className="cursor-pointer px-4 py-3 text-sm text-muted hover:text-ink">Hidden ({hidden.length}): locations the account uses for other things</summary>
+            <ul className="divide-y divide-line border-t border-line">
+              {hidden.map((l) => (
+                <li key={l.place_id} className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
+                  <span>
+                    {l.name}
+                    {l.address && <span className="ml-2 text-xs text-muted">{l.address}</span>}
+                  </span>
+                  {isAdmin && <HideButton placeId={l.place_id} name={l.name} hidden />}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </section>
     </div>
   );

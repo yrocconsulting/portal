@@ -15,6 +15,14 @@ export async function syncLocalFalconNow(): Promise<{ message?: string; error?: 
   return r.errors.length ? { error: `${msg} Problem: ${r.errors[0]}` } : { message: msg };
 }
 
+/** Admins: hide a location the account uses for other things (or bring it back). Hidden ones lose their client and stored scans. */
+export async function setLocationHidden(placeId: string, hidden: boolean) {
+  await requireAdmin();
+  const db = await createClient();
+  await db.from("lf_locations").update(hidden ? { hidden: true, client_id: null, matched_by: null } : { hidden: false }).eq("place_id", placeId);
+  revalidatePath("/", "layout");
+}
+
 /** Admins: choose which client a Local Falcon location belongs to. */
 export async function setLocationClient(placeId: string, clientId: string | null) {
   await requireAdmin();

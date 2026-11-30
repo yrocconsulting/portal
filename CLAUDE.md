@@ -64,6 +64,12 @@ marketing site (`yrocconsulting/staging`). Users: internal staff (1 to 5 people)
   yrocconsulting.com/reports/<token>, which the website serves by fetching `/r/<token>` (its
   `inc/client-reports.php`; the `report-brand` meta tag tells it white label redirects back here). White label
   always uses the portal's own /r/ link. Old /r/ links keep working.
+- Growth charts (`/clients/[id]/growth`, `src/lib/growth.ts`, `growth/charts.tsx`): AI visibility (weekly PRT),
+  Google Search and Google Maps by complete Monday-to-Sunday weeks, an indexed "overall visibility" chart (each
+  series as % change from its own first 4 weeks; never a dual axis), prompt trends, and a branded PNG for
+  marketing (`growth/export.ts`, canvas). The image leaves the client name off unless chosen; white-label
+  clients never get one. Series colors are validated for color blindness: AI #3F8F1C, Google #1F6FC5,
+  Maps #D4559A. Client reports also show AI visibility over time (`ai.trend`, up to 26 weeks).
 - Fees: `clients.monthly_fee` is admin-only in the UI (client form, client details, Revenue page);
   `updateClientRecord` only touches it when an admin's form includes it. Not shown on the clients list. Changes are logged by trigger
   into `client_fee_history`; `snapshot_revenue()` saves the month's expected total in `revenue_months`.

@@ -155,6 +155,42 @@ function ClicksChart({ snap, color }: { snap: ClientSnapshot; color: string }) {
   );
 }
 
+/** AI visibility week by week (up to 6 months), in the client's color. */
+function AiTrendChart({ points, color }: { points: { date: string; visibility: number }[]; color: string }) {
+  const w = 640;
+  const h = 180;
+  const x = (i: number) => (i / (points.length - 1)) * w;
+  const y = (v: number) => h - 8 - (v / 100) * (h - 24);
+  const path = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.visibility).toFixed(1)}`).join(" ");
+  const last = points[points.length - 1];
+  return (
+    <figure className="cr-chart">
+      <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`AI visibility by week, from ${points[0].visibility}% to ${last.visibility}%`}>
+        {[25, 50, 75].map((v) => (
+          <g key={v}>
+            <line x1="0" x2={w} y1={y(v)} y2={y(v)} stroke="#e3e0da" strokeDasharray="3 4" />
+            <text x="2" y={y(v) - 4} fontSize="11" fill="#9a968f">
+              {v}%
+            </text>
+          </g>
+        ))}
+        <path d={`${path} L${w},${h} L0,${h} Z`} fill={color} opacity="0.12" />
+        <path d={path} fill="none" stroke={color} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+        <circle cx={x(points.length - 1)} cy={y(last.visibility)} r="5" fill={color} stroke="#fff" strokeWidth="2" />
+      </svg>
+      <figcaption>
+        <span>
+          <i style={{ background: color }} /> AI visibility by week
+        </span>
+        <span>
+          {new Date(`${points[0].date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })} to{" "}
+          {new Date(`${last.date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}
+        </span>
+      </figcaption>
+    </figure>
+  );
+}
+
 function Shots({ items }: { items: NonNullable<ClientSnapshot["media"]> }) {
   if (!items.length) return null;
   return (
@@ -494,6 +530,24 @@ export function ClientReport({ snap, preview = false }: { snap: ClientSnapshot; 
             )}
 
             <Shots items={media.filter((m) => m.kind === "ai")} />
+          </div>
+        </section>
+      )}
+
+      {ai?.trend && ai.trend.length >= 4 && (
+        <section className="band" data-ai-trend>
+          <div className="wrap">
+            <div className="sec-head">
+              <span className="eyebrow">AI Visibility Over Time</span>
+            </div>
+            <h2 className="big">
+              {ai.trend[ai.trend.length - 1].visibility > ai.trend[0].visibility ? `AI names ${snap.client} more and more.` : `How often AI names ${snap.client}.`}
+            </h2>
+            <p className="sec-sub">
+              The share of tracked AI searches that name {snap.client}, week by week: <b>{ai.trend[0].visibility}%</b> at the start of this view,{" "}
+              <b>{ai.trend[ai.trend.length - 1].visibility}%</b> now.
+            </p>
+            <AiTrendChart points={ai.trend} color={c.accent} />
           </div>
         </section>
       )}

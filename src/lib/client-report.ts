@@ -35,6 +35,7 @@ export type ClientSnapshot = {
     // v2
     platforms?: Record<string, number>;
     top?: { prompt: string; visibility: number; appearances: number; counts: Record<string, number> }[];
+    trend?: { date: string; visibility: number }[]; // weekly, up to 26 weeks ending this report's week
   } | null;
   actions: { type: string | null; title: string; url: string | null; date: string | null }[];
   delivered: { section: string; items: { name: string; count: number | null }[] }[];
@@ -161,7 +162,7 @@ export async function buildSnapshot(reportId: string): Promise<ClientSnapshot> {
   // AI: prompts where most AI platforms recommend the client, with counts per platform.
   let ai: ClientSnapshot["ai"] = null;
   if (results.ai) {
-    const [{ data: won }, { data: site }] = await Promise.all([
+    const [{ data: won }, { data: site }, { data: trend }] = await Promise.all([
       supabase
         .from("prt_prompt_results")
         .select("prompt, platforms, visibility, appearances, platform_counts")
@@ -172,6 +173,7 @@ export async function buildSnapshot(reportId: string): Promise<ClientSnapshot> {
         .order("appearances", { ascending: false })
         .limit(12),
       supabase.from("prt_site_results").select("platforms").eq("domain", results.ai.domain).eq("report_date", results.ai.report_date).maybeSingle(),
+      supabase.from("prt_site_results").select("report_date, visibility").eq("domain", results.ai.domain).lte("report_date", results.ai.report_date).order("report_date", { ascending: false }).limit(26),
     ]);
     ai = {
       visibility: results.ai.visibility,
@@ -181,6 +183,7 @@ export async function buildSnapshot(reportId: string): Promise<ClientSnapshot> {
       prompts: results.ai.prompts,
       won: (won ?? []).map((w) => ({ prompt: w.prompt, platforms: w.platforms })),
       platforms: (site?.platforms as Record<string, number> | null) ?? {},
+      trend: (trend ?? []).reverse().map((t) => ({ date: t.report_date, visibility: t.visibility })),
       top: (won ?? []).slice(0, 4).map((w) => ({
         prompt: w.prompt,
         visibility: w.visibility,

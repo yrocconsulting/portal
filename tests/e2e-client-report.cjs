@@ -162,6 +162,36 @@ async function publish(page) {
   await page.locator("[data-media] >> nth=1").locator("button:has-text('Remove')").click();
   await page.waitForFunction(() => document.querySelectorAll("[data-media]").length === 1);
 
+  // Ctrl+V anywhere on the page works, even with the design section closed: it opens and adds the screenshot.
+  await page.click("[data-design] > summary");
+  ok(!(await page.isVisible("#hero_title")), "design section closed");
+  await page.evaluate(async (b64) => {
+    const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const dt = new DataTransfer();
+    dt.items.add(new File([bin], "image.png", { type: "image/png" }));
+    document.body.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, require("fs").readFileSync(png).toString("base64"));
+  await page.waitForFunction(() => document.querySelectorAll("[data-media]").length === 2);
+  ok(await page.isVisible("#hero_title"), "Ctrl+V anywhere on the page adds it and opens the section");
+  await page.locator("[data-media] >> nth=1").locator("button:has-text('Remove')").click();
+  await page.waitForFunction(() => document.querySelectorAll("[data-media]").length === 1);
+
+  // Paste screenshot button reads the clipboard (after the browser allows it).
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.evaluate(async (b64) => {
+    const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": new Blob([bin], { type: "image/png" }) })]);
+  }, require("fs").readFileSync(png).toString("base64"));
+  await page.click("button:has-text('Paste screenshot')");
+  await page.waitForFunction(() => document.querySelectorAll("[data-media]").length === 2);
+  ok(true, "Paste screenshot button adds what's on the clipboard");
+  await page.locator("[data-media] >> nth=1").locator("button:has-text('Remove')").click();
+  await page.waitForFunction(() => document.querySelectorAll("[data-media]").length === 1);
+  await page.evaluate(() => navigator.clipboard.writeText("just text"));
+  await page.click("button:has-text('Paste screenshot')");
+  await page.waitForSelector("text=There's no screenshot on the clipboard");
+  ok(true, "clear message when there's no screenshot to paste");
+
   await page.fill("#client_note", "Great month, thanks for the photos!");
   const link1 = await publish(page);
   ok(/\/r\/[A-Za-z0-9_-]{32,}$/.test(link1), "published with a secret link");

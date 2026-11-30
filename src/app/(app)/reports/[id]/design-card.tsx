@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { PLATFORMS } from "@/lib/visibility";
 import { addMedia, quoteFromAnswer, readShot, removeMedia, removeQuote, saveDesign, saveQuote, updateMedia } from "./design-actions";
@@ -128,6 +128,9 @@ export function DesignCard({
   const [uploading, setUploading] = useState(false);
   const [upMsg, setUpMsg] = useState<{ ok?: string; error?: string } | null>(null);
   const file = useRef<HTMLInputElement>(null);
+  const designRef = useRef<HTMLDetailsElement>(null);
+  const shotsRef = useRef<HTMLDetailsElement>(null);
+  const onImages = useRef<(files: File[]) => void>(() => {});
 
   const [platform, setPlatform] = useState("chatgpt");
   const [prompt, setPrompt] = useState("");
@@ -177,22 +180,47 @@ export function DesignCard({
     }
   }
 
+  // Pasted screenshots: Ctrl+V anywhere on the report page adds them (no need to save a file or click here first).
+  useEffect(() => {
+    onImages.current = (files) => {
+      if (readOnly || uploading) return;
+      if (designRef.current) designRef.current.open = true;
+      if (shotsRef.current) shotsRef.current.open = true;
+      upload(files);
+    };
+  });
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const files = Array.from(e.clipboardData?.items ?? [])
+        .filter((i) => i.type.startsWith("image/"))
+        .map((i) => i.getAsFile())
+        .filter((f): f is File => !!f);
+      if (files.length) {
+        e.preventDefault();
+        onImages.current(files);
+      }
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, []);
+
+  async function pasteFromClipboard() {
+    try {
+      if (!navigator.clipboard?.read) throw new Error("unsupported");
+      const files: File[] = [];
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => t.startsWith("image/"));
+        if (type) files.push(new File([await item.getType(type)], `pasted-${Date.now()}.${type.split("/")[1] || "png"}`, { type }));
+      }
+      if (!files.length) return setUpMsg({ error: "There's no screenshot on the clipboard. Take a snip first, then paste." });
+      onImages.current(files);
+    } catch (e) {
+      setUpMsg({ error: (e as Error).message === "unsupported" ? "This browser can't paste from a button. Press Ctrl+V (Cmd+V on a Mac) instead." : "The browser blocked reading the clipboard. Press Ctrl+V (Cmd+V on a Mac) instead." });
+    }
+  }
+
   return (
-    <details
-      className="card group/design"
-      data-design
-      onPaste={(e) => {
-        if (readOnly || uploading) return;
-        const files = Array.from(e.clipboardData.items)
-          .filter((i) => i.type.startsWith("image/"))
-          .map((i) => i.getAsFile())
-          .filter((f): f is File => !!f);
-        if (files.length) {
-          e.preventDefault();
-          upload(files);
-        }
-      }}
-    >
+    <details ref={designRef} className="card group/design" data-design>
       <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3 group-open/design:border-b group-open/design:border-line">
         <span>
           <span className="font-semibold">Client report design</span>
@@ -284,7 +312,7 @@ export function DesignCard({
           </div>
         )}
 
-        <details className="group/shots space-y-3 border-t border-line pt-5" open={media.length < 4}>
+        <details ref={shotsRef} className="group/shots space-y-3 border-t border-line pt-5" open={media.length < 4}>
           <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold">
             <span>
               Screenshots <span className="font-normal text-muted">({media.length})</span>
@@ -348,7 +376,7 @@ export function DesignCard({
             </ul>
           )}
           {!readOnly && (
-            <div className="grid gap-2 rounded-lg bg-bg p-3 sm:grid-cols-[220px_1fr_auto]">
+            <div className="grid gap-2 rounded-lg bg-bg p-3 sm:grid-cols-[220px_1fr_auto_auto]">
               <select value={kind} onChange={(e) => setKind(e.target.value)} className="field" aria-label="Screenshot section">
                 {Object.entries(KIND_LABEL).map(([k, l]) => (
                   <option key={k} value={k}>
@@ -357,17 +385,20 @@ export function DesignCard({
                 ))}
               </select>
               <input value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Caption (optional)" className="field" />
+              <button type="button" className="btn-primary" disabled={uploading} onClick={pasteFromClipboard} title="Pastes the screenshot you just copied">
+                {uploading ? "Uploading..." : "Paste screenshot"}
+              </button>
               <label className={`btn-ghost cursor-pointer ${uploading ? "opacity-50" : ""}`}>
-                {uploading ? "Uploading..." : "Add screenshot"}
+                {uploading ? "Uploading..." : "Choose files"}
                 <input ref={file} type="file" accept="image/*" multiple className="hidden" disabled={uploading} onChange={(e) => upload(e.target.files)} />
               </label>
-              <div className="sm:col-span-3">
+              <div className="sm:col-span-4">
                 <Msg m={upMsg} />
               </div>
             </div>
           )}
           <p className="text-xs text-muted">
-            Tip: take a snip (Windows: Win+Shift+S, Mac: Cmd+Ctrl+Shift+4) and press Ctrl+V here. Screenshots added under &ldquo;AI results&rdquo; are read by Claude, and
+            Take a snip (Windows: Win+Shift+S, Mac: Cmd+Ctrl+Shift+4), pick the section above, then press Ctrl+V anywhere on this page or click Paste screenshot. No need to save a file. Screenshots added under &ldquo;AI results&rdquo; are read by Claude, and
             the AI&apos;s words about the client become quotes below. Search Console screenshots only show when the Search Console section does.
           </p>
         </details>

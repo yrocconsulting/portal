@@ -58,7 +58,10 @@ async function signIn(page, email) {
   ok(sql("select count(*) from lf_scans") === "91", "all scans stored (paged through next_token)");
   const calls = (await fetch(`${LF}/__test/state`).then((r) => r.json())).calls;
   ok(calls.some((c) => c.path === "/v1/reports/" && c.next_token), "followed next_token");
-  ok(calls.every((c) => /^\/v1\/(locations|reports)\/$/.test(c.path)), "only read endpoints called (never runs scans)");
+  ok(calls.every((c) => /^\/v1\/(locations|reports)\/([A-Za-z0-9]+\/)?$/.test(c.path)), "only read endpoints called (never runs scans)");
+  ok(Number(sql("select count(*) from lf_scans where details_at is not null")) >= 80, "full reports fetched for the newest scans (a batch per sync)");
+  const comp = JSON.parse(sql("select competitors::text from lf_scans where keyword='cold storage fort worth' order by scanned_at desc limit 1"));
+  ok(comp.length === 12 && comp.some((c) => c.self), "competitor summary stored, client flagged");
   ok(sql("select client_id from lf_locations where place_id='ChIJfrigi'") === frigi && sql("select matched_by from lf_locations where place_id='ChIJfrigi'") === "domain", "FrigiServe matched by website");
   ok(sql("select coalesce(client_id::text,'none') from lf_locations where place_id='ChIJbakery'") === "none", "unknown business stays unmatched");
   await page.reload();
@@ -71,26 +74,42 @@ async function signIn(page, email) {
 
   // 4. Daily cron: only recent scans again, and picks up a new one.
   await fetch(`${LF}/__test/scan`, { method: "POST", body: JSON.stringify({ keyword: "cold storage fort worth", solv: 92 }) });
+  await fetch(`${LF}/__test/scan`, { method: "POST", body: JSON.stringify({ keyword: "pallet storage", solv: 10, processing: true }) });
   const cron = await fetch(`${BASE}/api/cron/daily`, { headers: { authorization: "Bearer test-cron-secret" } }).then((r) => r.json());
-  ok(cron.localFalcon?.newScans === 1 && cron.localFalcon.scans < 20, "cron fetches recent scans only and finds the new one: " + JSON.stringify(cron.localFalcon));
+  ok(cron.localFalcon?.newScans === 2 && cron.localFalcon.scans < 20 && !cron.localFalcon.errors.length, "cron fetches recent scans only and finds the new one: " + JSON.stringify(cron.localFalcon));
   ok(sql("select matched_by from lf_locations where place_id='ChIJbakery'") === "admin", "sync keeps the admin's choice");
+  ok(sql("select count(*) from lf_scans where keyword='pallet storage' and details_at is null") === "1", "a scan Local Falcon is still processing waits for the next sync");
   await page.locator("tr", { hasText: "Corner Bakery Test" }).locator("select").selectOption("");
   await page.waitForTimeout(800);
 
   // 5. Client page: latest scan per keyword with heat map and change.
   await page.goto(`${BASE}/clients/${frigi}`);
   const cards = page.locator("#local-rankings [data-scan]");
-  ok((await cards.count()) === 3, "one card per keyword");
-  const first = await cards.first().innerText();
+  ok((await cards.count()) === 4, "one card per keyword");
+  const first = await cards.filter({ hasText: "cold storage fort worth" }).innerText();
   ok(first.includes("cold storage fort worth") && first.includes("92%") && first.includes("▲"), "latest scan with SoLV and change: " + first.replace(/\s+/g, " ").slice(0, 120));
   ok(await page.evaluate(() => { const i = document.querySelector("#local-rankings img"); return !!i && i.complete && i.naturalWidth > 0; }), "heat map image loads");
+
+  // 5b. Scan details: the map, history, grid breakdown, competitors, explanation.
+  await cards.filter({ hasText: "cold storage fort worth" }).locator("a:has-text('Details')").click();
+  await page.waitForURL(/\/local\/rk[0-9a-f]+$/);
+  ok(await page.evaluate(() => { const i = document.querySelector("main img"); return !!i && i.complete && i.naturalWidth > 0; }), "scan page shows the map");
+  ok((await page.locator("nav[aria-label='Scans of this keyword'] li").count()) === 31, "timeline of every scan of this keyword");
+  const detail = await page.textContent("main");
+  ok(/Top 3\s*\d+/.test(detail) && detail.includes("Not in top 20") && detail.includes("Coverage"), "grid points by rank and coverage");
+  ok((await page.locator("tr:has-text('Client')").count()) === 1 && detail.includes("Frost Warehouse"), "who shows up, with the client highlighted");
+  ok(detail.includes("What am I looking at?"), "plain-English explanation");
+  ok(/▲ [\d.]+ pts vs last scan/.test(detail), "change vs the previous scan");
+  await page.locator("nav[aria-label='Scans of this keyword'] li a").last().click();
+  await page.waitForURL(/\/local\/rk[0-9a-f]+$/);
+  ok((await page.locator("nav[aria-label='Scans of this keyword'] [aria-current=page]").innerText()).length > 0, "timeline opens an older scan");
 
   // 6. Growth page: map visibility chart with a keyword picker.
   await page.goto(`${BASE}/clients/${frigi}/growth`);
   await page.waitForLoadState("networkidle");
   ok((await page.locator("[data-chart=local] svg").count()) === 1, "growth page has the local rankings chart");
   const opts = await page.locator("[data-chart=local] select option").allInnerTexts();
-  ok(opts.length === 3 && opts.some((o) => o.includes("blast freezing")), "keyword picker");
+  ok(opts.length === 4 && opts.some((o) => o.includes("blast freezing")), "keyword picker");
   await page.locator("[data-chart=local] select").selectOption({ label: opts.find((o) => o.includes("food warehouse")) });
   ok((await page.locator("[data-chart=local] svg path").count()) >= 1, "switching keywords redraws");
   ok((await page.textContent("main")).includes("MAP VISIBILITY") || (await page.textContent("main")).includes("Map visibility"), "map visibility tile");
@@ -105,8 +124,13 @@ async function signIn(page, email) {
   } else await page.goto(BASE + "/reports/" + sql(`select id from monthly_reports where client_id='${frigi}' and month='2026-11-01'`));
   await page.click("button:has-text('Refresh results')");
   await page.waitForSelector("text=/Map SoLV/");
-  const results = JSON.parse(sql(`select results::text from monthly_reports where client_id='${frigi}' and month='2026-11-01'`));
-  ok(results.local?.length === 3 && results.local.every((l) => l.previous), "results: each keyword's month scan vs the scan before the month");
+  // Wait for the refresh itself (an earlier test may already have shown Local Falcon tiles).
+  let results = {};
+  for (let i = 0; i < 30 && results.local?.length !== 4; i++) {
+    results = JSON.parse(sql(`select results::text from monthly_reports where client_id='${frigi}' and month='2026-11-01'`));
+    if (results.local?.length !== 4) await new Promise((r) => setTimeout(r, 500));
+  }
+  ok(results.local?.length === 4 && results.local.filter((l) => l.previous).length === 3, "results: each keyword's month scan vs the scan before the month");
   await page.click("[data-design] > summary");
   ok((await page.isVisible("#lf_display")) && (await page.locator("#lf_display + p").innerText()).includes("Showing"), "design setting: map rankings (auto, showing)");
   await page.click("button:has-text('Publish and get link'), button:has-text('Update published report')");
@@ -117,7 +141,8 @@ async function signIn(page, email) {
   await anon.goto(link);
   const sec = await anon.locator("[data-local]").innerText();
   ok(sec.includes("Share of local voice") && sec.includes("cold storage fort worth") && /pts vs last month/.test(sec), "client report shows map rankings");
-  ok((await anon.locator("[data-local] img").count()) === 3, "with a heat map per keyword");
+  ok((await anon.locator("[data-local] img").count()) >= 3, "with a map per keyword");
+  ok(sec.includes("Not in top 20") && /Top 3 in \d+ of 49 spots/.test(sec), "color key and grid breakdown on the client report");
   await page.selectOption("#lf_display", "hide");
   await page.click("button:has-text('Save headline and settings')");
   await page.waitForSelector("[data-design] >> text=Saved.");

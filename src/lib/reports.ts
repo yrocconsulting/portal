@@ -1,4 +1,5 @@
 import "server-only";
+import { bucketCounts, type GridPoint } from "@/lib/localfalcon/buckets";
 import { siteForClient } from "@/lib/gsc/match";
 import { createClient } from "@/lib/supabase/server";
 import { trackedDomain } from "@/lib/visibility";
@@ -22,6 +23,8 @@ export type LocalResult = {
   arp: number | null;
   grid: string | null;
   heatmap: string | null;
+  image?: string | null; // map with the rank at each point
+  buckets?: Record<"top3" | "mid" | "low" | "none", number> | null; // grid points by rank
   previous: { date: string; solv: number; atrp: number | null } | null;
 };
 
@@ -98,7 +101,7 @@ export async function computeResults(
     if (places?.length) {
       const { data: scans } = await supabase
         .from("lf_scans")
-        .select("keyword, platform, scanned_at, solv, atrp, arp, grid_size, radius, measurement, heatmap")
+        .select("keyword, platform, scanned_at, solv, atrp, arp, grid_size, radius, measurement, heatmap, image, grid")
         .in("place_id", places.map((p) => p.place_id))
         .lte("scanned_at", `${end}T23:59:59Z`)
         .order("scanned_at", { ascending: false })
@@ -122,6 +125,8 @@ export async function computeResults(
           arp: cur.arp === null ? null : Number(cur.arp),
           grid: cur.grid_size ? `${cur.grid_size}x${cur.grid_size}${cur.radius ? `, ${cur.radius} ${cur.measurement ?? "mi"}` : ""}` : null,
           heatmap: cur.heatmap,
+          image: cur.image,
+          buckets: Array.isArray(cur.grid) && cur.grid.length ? (Object.fromEntries(bucketCounts(cur.grid as GridPoint[]).map((b) => [b.key, b.n])) as LocalResult["buckets"]) : null,
           previous: prev ? { date: prev.scanned_at.slice(0, 10), solv: Number(prev.solv ?? 0), atrp: prev.atrp === null ? null : Number(prev.atrp) } : null,
         });
       }

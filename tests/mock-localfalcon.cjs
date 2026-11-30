@@ -35,6 +35,43 @@ const send = (res, code, body) => {
   res.writeHead(code, { "content-type": "application/json" });
   res.end(JSON.stringify(body));
 };
+// Rank at each of the 7x7 points: best near the middle, better as SoLV grows.
+function ranks(key) {
+  const sc = state.scans.find((x) => x.report_key === key);
+  const solv = sc ? Number(sc.solv) : 0;
+  const out = [];
+  for (let y = 0; y < 7; y++)
+    for (let x = 0; x < 7; x++) {
+      const d = Math.hypot(x - 3, y - 3) * 18;
+      out.push(d < solv + 10 ? 1 + ((x + y) % 3) : d < solv + 40 ? 4 + ((x * y) % 7) : d < solv + 60 ? 12 + (x % 8) : null);
+    }
+  return out;
+}
+const RIVALS = ["Arctic Cold Storage", "Lone Star Freezers", "DFW Cold Chain", "Polar Logistics", "Metroplex Refrigerated", "Iceberg Storage Co", "North Texas Cold Hub", "Frost Warehouse", "Chill Depot", "Cryo Freight", "Blue Ice Storage", "Glacier Logistics", "Coldline Partners", "Fort Worth Frozen", "Subzero Services", "Tundra Storage", "Freezer Flex", "Cool Box", "Rime Logistics", "Snowcap"];
+function detail(sc) {
+  const rk = ranks(sc.report_key);
+  const pts = rk.map((rank, i) => {
+    const x = i % 7, y = Math.floor(i / 7);
+    const results = [];
+    let other = 0;
+    for (let pos = 1; pos <= 20; pos++) {
+      if (rank === pos) results.push({ rank: pos, place_id: sc.place_id, name: sc.location.name });
+      else results.push({ rank: pos, place_id: "rival" + ((other + x + y) % 20), name: RIVALS[(other++ + x + y) % 20] });
+    }
+    return { lat: String(32.75 + (y - 3) * 0.02), lng: String(-97.33 + (x - 3) * 0.02), found: rank !== null, rank: rank ?? false, count: 20, results };
+  });
+  return { ...sc, lat: "32.75", lng: "-97.33", points: "49", unique_competitors: 21, data_points: pts };
+}
+function mapImage(key) {
+  const rk = ranks(key);
+  let g = '<rect width="1000" height="1000" fill="#eef3ee"/><path d="M0 420 L1000 380 M300 0 L340 1000 M0 760 L1000 700" stroke="#fff" stroke-width="22"/>';
+  rk.forEach((r, i) => {
+    const x = 70 + (i % 7) * 143, y = 70 + Math.floor(i / 7) * 143;
+    const c = r === null ? "#c92a2a" : r <= 3 ? "#2f9e44" : r <= 10 ? "#e0a100" : "#e8590c";
+    g += `<circle cx="${x}" cy="${y}" r="34" fill="${c}"/><text x="${x}" y="${y + 11}" font-family="sans-serif" font-size="30" font-weight="700" fill="#fff" text-anchor="middle">${r ?? "20+"}</text>`;
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">${g}</svg>`;
+}
 function heatmap(key) {
   const s = state.scans.find((x) => x.report_key === key);
   const solv = s ? Number(s.solv) : 0;
@@ -53,14 +90,20 @@ http
     let body = "";
     req.on("data", (c) => (body += c));
     req.on("end", () => {
-      if (u.pathname.startsWith("/heatmap/") || u.pathname.startsWith("/img/")) {
+      if (u.pathname.startsWith("/img/")) {
+        res.writeHead(200, { "content-type": "image/svg+xml" });
+        return res.end(mapImage(u.pathname.split("/").pop().replace(".svg", "")));
+      }
+      if (u.pathname.startsWith("/heatmap/")) {
         res.writeHead(200, { "content-type": "image/svg+xml" });
         return res.end(heatmap(u.pathname.split("/").pop().replace(".svg", "")));
       }
       if (u.pathname === "/__test/state") return send(res, 200, { calls: state.calls, scans: state.scans.length });
       if (u.pathname === "/__test/scan") {
         const r = JSON.parse(body || "{}");
-        state.scans.push(scan("ChIJfrigi", r.keyword ?? "cold storage fort worth", now + 60, r.solv ?? 90));
+        const sc = scan("ChIJfrigi", r.keyword ?? "cold storage fort worth", now + 60, r.solv ?? 90);
+        state.scans.push(sc);
+        if (r.processing) state.processing = sc.report_key;
         return send(res, 200, { ok: true });
       }
       const f = new URLSearchParams(body);
@@ -75,6 +118,13 @@ http
         return send(res, 200, { code: 200, success: true, message: false, data: { count: items.length, next_token: more ? String(off + limit) : "", [key]: items } });
       };
       if (u.pathname === "/v1/locations/") return page(LOCS, "locations");
+      const one = u.pathname.match(/^\/v1\/reports\/([^/]+)\/$/);
+      if (one) {
+        const sc = state.scans.find((x) => x.report_key === one[1]);
+        if (!sc) return send(res, 404, { success: false, message: "Report not found" });
+        if (state.processing === sc.report_key) return send(res, 202, { code: 202, success: true, data: { report_key: sc.report_key, status: "processing" } });
+        return send(res, 200, { code: 200, success: true, message: false, data: detail(sc) });
+      }
       if (u.pathname === "/v1/reports/") {
         let list = [...state.scans].sort((a, b) => Number(b.timestamp) - Number(a.timestamp));
         const sd = f.get("start_date");

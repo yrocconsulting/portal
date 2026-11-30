@@ -1,4 +1,5 @@
 import type { ClientSnapshot } from "@/lib/client-report";
+import { BUCKETS } from "@/lib/localfalcon/buckets";
 import { PLATFORMS, TRACKED_PLATFORMS } from "@/lib/visibility";
 import { reportBody, reportDisplay } from "./report-fonts";
 
@@ -191,6 +192,23 @@ function AiTrendChart({ points, color }: { points: { date: string; visibility: n
   );
 }
 
+function GridBar({ b }: { b: Record<"top3" | "mid" | "low" | "none", number> }) {
+  const total = b.top3 + b.mid + b.low + b.none;
+  if (!total) return null;
+  return (
+    <>
+      <div className="gbar" role="img" aria-label={BUCKETS.map((x) => `${x.label}: ${b[x.key]}`).join(", ")}>
+        {BUCKETS.filter((x) => b[x.key]).map((x) => (
+          <span key={x.key} style={{ width: `${(b[x.key] / total) * 100}%`, background: x.color }} />
+        ))}
+      </div>
+      <div className="gbar-l">
+        Top 3 in <b>{b.top3}</b> of {total} spots · found in {total - b.none}
+      </div>
+    </>
+  );
+}
+
 function Shots({ items }: { items: NonNullable<ClientSnapshot["media"]> }) {
   if (!items.length) return null;
   return (
@@ -299,6 +317,8 @@ const CSS = `
 .cr .lgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-top:26px}@media(min-width:900px){.cr .lgrid.three{grid-template-columns:repeat(3,1fr)}}@media(max-width:700px){.cr .lgrid{grid-template-columns:1fr}}
 .cr .lcard{overflow:hidden;padding:0}.cr .lcard img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;background:var(--surface-2)}
 .cr .lcard .lb{padding:16px 18px}.cr .lcard .kw{font-weight:700;font-size:1.05rem}.cr .lcard .meta{color:var(--muted);font-size:.8rem;margin-top:2px}
+.cr .llegend{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:14px;font-size:.82rem;color:var(--muted)}.cr .llegend span{display:inline-flex;align-items:center;gap:6px}.cr .llegend i{width:11px;height:11px;border-radius:50%;display:inline-block}
+.cr .gbar{display:flex;gap:2px;height:9px;border-radius:9px;overflow:hidden;margin-top:12px}.cr .gbar span{display:block;height:100%}.cr .gbar-l{font-size:.78rem;color:var(--muted);margin-top:6px}
 .cr .lcard .nums{display:flex;gap:22px;margin-top:12px}.cr .lcard .nums .n{font-family:var(--disp);font-weight:700;font-size:1.9rem;line-height:1}.cr .lcard .nums .l{color:var(--muted);font-size:.78rem;margin-top:4px}
 .cr .gstats.four{grid-template-columns:repeat(4,1fr)}@media(max-width:900px){.cr .gstats.four{grid-template-columns:repeat(2,1fr)}}
 .cr .gstat .n{font-family:var(--disp);font-weight:700;font-size:2.4rem;line-height:1}
@@ -635,20 +655,29 @@ export function ClientReport({ snap, preview = false }: { snap: ClientSnapshot; 
               {local.some((l) => l.previous && l.solv > l.previous.solv) ? `${snap.client} is showing up across more of the map.` : `Where ${snap.client} shows up on the map.`}
             </h2>
             <p className="sec-sub">
-              Each map is a grid of searches around the business. Green points are where {snap.client} ranks in the top 3; red is where it ranks low or isn&apos;t found. <b>Share of local voice</b>{" "}
-              is the percent of the grid where it&apos;s in the top 3.
+              Each map is the same Google Maps search made from spots all around the business, like customers searching from different parts of town. The number on each circle is
+              where {snap.client} ranked from that spot. <b>Share of local voice</b> is the percent of spots where it&apos;s in the top 3, the businesses Google shows first.
             </p>
+            <div className="llegend">
+              {BUCKETS.map((b) => (
+                <span key={b.key}>
+                  <i style={{ background: b.color }} />
+                  {b.label}
+                </span>
+              ))}
+            </div>
             <div className={`lgrid ${local.length === 3 ? "three" : ""}`}>
               {local.map((l) => (
                 <div key={`${l.platform}-${l.keyword}`} className="card lcard">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {l.heatmap && <img src={l.heatmap} alt={`Map ranking grid for "${l.keyword}"`} loading="lazy" referrerPolicy="no-referrer" />}
+                  {(l.image || l.heatmap) && <img src={(l.image || l.heatmap)!} alt={`Map of rankings for "${l.keyword}"`} loading="lazy" referrerPolicy="no-referrer" />}
                   <div className="lb">
                     <div className="kw">&ldquo;{l.keyword}&rdquo;</div>
                     <div className="meta">
                       {l.platform === "google" ? "Google Maps" : l.platform === "apple" ? "Apple Maps" : l.platform}
                       {l.grid ? ` · ${l.grid} grid` : ""} · scanned {new Date(`${l.date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}
                     </div>
+                    {l.buckets && <GridBar b={l.buckets} />}
                     <div className="nums">
                       <div>
                         <div className="n tnum">{Math.round(l.solv)}%</div>

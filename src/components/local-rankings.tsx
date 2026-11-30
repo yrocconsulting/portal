@@ -64,10 +64,10 @@ export async function LocalRankings({ clientId }: { clientId: string }) {
           {groups.map(({ latest: s, previous: p, count }) => (
             <figure key={s.report_key} className="overflow-hidden rounded-lg border border-line" data-scan>
               {(s.heatmap || s.image) && (
-                <a href={s.public_url ?? s.heatmap ?? "#"} target="_blank" rel="noreferrer" className="block bg-bg">
+                <Link href={`/clients/${clientId}/local/${s.report_key}`} className="block bg-bg" title="Open the scan details">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={s.heatmap ?? s.image!} alt={`Map rank grid for "${s.keyword}"`} loading="lazy" className="aspect-square w-full object-cover" />
-                </a>
+                  <img src={s.image ?? s.heatmap!} alt={`Map of rankings for "${s.keyword}"`} loading="lazy" className="aspect-square w-full object-cover" />
+                </Link>
               )}
               <figcaption className="space-y-2 p-3">
                 <p className="text-sm font-semibold">&ldquo;{s.keyword}&rdquo;</p>
@@ -94,12 +94,16 @@ export async function LocalRankings({ clientId }: { clientId: string }) {
                   </div>
                 </div>
                 <p className="text-[11px] text-muted">
+                  <Link href={`/clients/${clientId}/local/${s.report_key}`} className="font-semibold text-green-d hover:underline">
+                    Details
+                  </Link>
+                  {" · "}
                   {p ? `vs ${fmtDate(p.scanned_at)}` : "First scan"} · {count} scan{count === 1 ? "" : "s"}
                   {s.public_url && (
                     <>
                       {" · "}
                       <a href={s.public_url} target="_blank" rel="noreferrer" className="text-green-d hover:underline">
-                        Full scan
+                        Local Falcon
                       </a>
                     </>
                   )}

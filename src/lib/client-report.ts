@@ -50,7 +50,7 @@ export type ClientSnapshot = {
   cited?: { url: string; platforms: string[]; built: boolean }[];
   media?: { kind: "ai" | "gsc" | "pr" | "other"; url: string; caption: string | null }[];
   pr?: { title: string; url: string | null }[];
-  local?: { keyword: string; platform: string; date: string; solv: number; atrp: number | null; grid: string | null; heatmap: string | null; previous: { solv: number; atrp: number | null } | null }[] | null;
+  local?: { keyword: string; platform: string; date: string; solv: number; atrp: number | null; grid: string | null; heatmap: string | null; image?: string | null; buckets?: Record<"top3" | "mid" | "low" | "none", number> | null; previous: { solv: number; atrp: number | null } | null }[] | null;
   gbp?: {
     month: { views: number; calls: number; website_clicks: number; directions: number };
     previous: { views: number; calls: number; website_clicks: number; directions: number } | null;
@@ -172,6 +172,8 @@ export async function buildSnapshot(reportId: string): Promise<ClientSnapshot> {
           atrp: l.atrp,
           grid: l.grid,
           heatmap: safeUrl(l.heatmap),
+          image: safeUrl(l.image),
+          buckets: l.buckets ?? null,
           previous: l.previous ? { solv: l.previous.solv, atrp: l.previous.atrp } : null,
         }))
       : null;

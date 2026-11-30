@@ -46,6 +46,10 @@ marketing site (`yrocconsulting/staging`). Users: internal staff (1 to 5 people)
   Locations match clients by linked Business Profile or website domain unless an admin picks one (bulk upserts
   always carry client_id/matched_by so an admin's choice is never wiped). Client page card, Growth chart (SoLV
   per keyword), monthly results (`results.local`) and a client report section (`lf_display`, auto = SoLV up).
+  The sync also fetches each new scan's full report (up to 80 per run; 202 = still processing, retried later)
+  into `lf_scans.grid` (rank per point) and `competitors` (top 12, client flagged). Scan page
+  `/clients/[id]/local/[report_key]`: map image (`image`, ranks on a Google map), scan timeline, grid
+  breakdown (`src/lib/localfalcon/buckets.ts`, shared with the client report), competitors, explanation.
   Tests: `tests/mock-localfalcon.cjs` (port 4050, LOCALFALCON_API_BASE) and `tests/e2e-localfalcon.cjs`.
 - AI visibility: the website repo's Monday `ai-stats` job posts full ProRankTracker results to
   `/api/prt/ingest` (secret `PRT_INGEST_SECRET` here, `PORTAL_INGEST_SECRET` there). Results are stored

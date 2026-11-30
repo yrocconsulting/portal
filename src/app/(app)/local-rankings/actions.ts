@@ -11,7 +11,7 @@ export async function syncLocalFalconNow(): Promise<{ message?: string; error?: 
   const r = await syncLocalFalcon();
   revalidatePath("/", "layout");
   if (!r.configured) return { error: "Local Falcon isn't set up: add LOCALFALCON_API_KEY in Vercel and redeploy." };
-  const msg = `Synced ${r.locations} location${r.locations === 1 ? "" : "s"} and ${r.scans} scan${r.scans === 1 ? "" : "s"}${r.newScans ? ` (${r.newScans} new)` : ""}.`;
+  const msg = `Synced ${r.locations} location${r.locations === 1 ? "" : "s"} and ${r.scans} scan${r.scans === 1 ? "" : "s"}${r.newScans ? ` (${r.newScans} new)` : ""}${r.details ? `, details for ${r.details}` : ""}.`;
   return r.errors.length ? { error: `${msg} Problem: ${r.errors[0]}` } : { message: msg };
 }
 

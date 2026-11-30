@@ -1,9 +1,37 @@
 import "server-only";
 import { cleanDomain } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { lfConfigured, listLocations, listReports, type LfReport } from "./api";
+import { getReport, lfConfigured, listLocations, listReports, type LfReport, type LfReportDetail } from "./api";
 
-export type LfSyncResult = { configured: boolean; locations: number; scans: number; newScans: number; errors: string[] };
+export type LfSyncResult = { configured: boolean; locations: number; scans: number; newScans: number; details: number; errors: string[] };
+
+/** Rank per grid point plus who shows up across the grid (the client's own listing is flagged). */
+export function summarize(d: LfReportDetail, ownPlace: string) {
+  const grid = (d.data_points ?? []).map((p) => ({ lat: Number(p.lat), lng: Number(p.lng), rank: typeof p.rank === "number" && p.rank > 0 ? p.rank : null }));
+  const biz = new Map<string, { place_id: string; name: string; top3: number; found: number; sum: number }>();
+  for (const p of d.data_points ?? []) {
+    for (const r of p.results ?? []) {
+      if (!r.place_id) continue;
+      const b = biz.get(r.place_id) ?? { place_id: r.place_id, name: r.name, top3: 0, found: 0, sum: 0 };
+      b.found++;
+      b.sum += r.rank;
+      if (r.rank <= 3) b.top3++;
+      biz.set(r.place_id, b);
+    }
+  }
+  const competitors = [...biz.values()]
+    .sort((a, b) => b.top3 - a.top3 || b.found - a.found || a.sum / a.found - b.sum / b.found)
+    .slice(0, 12)
+    .map((b) => ({ place_id: b.place_id, name: b.name, top3: b.top3, found: b.found, avg_rank: Math.round((b.sum / b.found) * 10) / 10, self: b.place_id === ownPlace }));
+  return {
+    grid,
+    competitors,
+    center_lat: d.lat ? Number(d.lat) : null,
+    center_lng: d.lng ? Number(d.lng) : null,
+    unique_competitors: d.unique_competitors === undefined ? biz.size : Number(d.unique_competitors),
+    details_at: new Date().toISOString(),
+  };
+}
 
 const num = (v: string | undefined) => (v === undefined || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
 const hostOf = (u: string | null | undefined) => {
@@ -27,7 +55,7 @@ const scannedAt = (r: LfReport) => {
  * website domain, unless an admin chose the client.
  */
 export async function syncLocalFalcon(): Promise<LfSyncResult> {
-  const out: LfSyncResult = { configured: lfConfigured(), locations: 0, scans: 0, newScans: 0, errors: [] };
+  const out: LfSyncResult = { configured: lfConfigured(), locations: 0, scans: 0, newScans: 0, details: 0, errors: [] };
   if (!out.configured) return out;
   const db = createAdminClient();
   try {
@@ -114,6 +142,21 @@ export async function syncLocalFalcon(): Promise<LfSyncResult> {
     }
     out.scans = scans.length;
     out.newScans = scans.filter((s) => !hadSet.has(s.report_key)).length;
+
+    // Full reports for scans without details yet, newest first, a batch per sync (older ones fill in over the next days).
+    const { data: todo } = await db.from("lf_scans").select("report_key, place_id").is("details_at", null).order("scanned_at", { ascending: false }).limit(80);
+    for (const t of todo ?? []) {
+      try {
+        const d = await getReport(t.report_key);
+        if (!d) continue; // still processing
+        const { error } = await db.from("lf_scans").update(summarize(d, t.place_id)).eq("report_key", t.report_key);
+        if (error) throw new Error(error.message);
+        out.details++;
+      } catch (e) {
+        out.errors.push(`Scan ${t.report_key}: ${(e as Error).message}`);
+        break;
+      }
+    }
   } catch (e) {
     out.errors.push((e as Error).message);
   }

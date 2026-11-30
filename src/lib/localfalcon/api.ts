@@ -12,6 +12,10 @@ const base = () => (process.env.LOCALFALCON_API_BASE || "https://api.localfalcon
 type Envelope<T> = { code?: number; success?: boolean; message?: string | false; data?: T };
 
 async function call<T>(path: string, params: Record<string, string | number | undefined>): Promise<T> {
+  return (await callRaw<T>(path, params)).data;
+}
+
+async function callRaw<T>(path: string, params: Record<string, string | number | undefined>): Promise<{ status: number; data: T }> {
   const key = process.env.LOCALFALCON_API_KEY?.trim();
   if (!key) throw new Error("Local Falcon isn't set up: add LOCALFALCON_API_KEY in Vercel.");
   const body = new URLSearchParams({ api_key: key });
@@ -28,7 +32,7 @@ async function call<T>(path: string, params: Record<string, string | number | un
           : `Local Falcon: ${msg || res.status}`,
     );
   }
-  return (json.data ?? {}) as T;
+  return { status: res.status, data: (json.data ?? {}) as T };
 }
 
 /** Follows next_token until there are no more pages (or the page cap is hit). */
@@ -66,6 +70,19 @@ export type LfReport = {
   heatmap?: string;
   public_url?: string;
 };
+
+export type LfReportDetail = LfReport & {
+  lat?: string;
+  lng?: string;
+  unique_competitors?: number | string;
+  data_points?: { lat: string; lng: string; found?: boolean; rank?: number | false; results?: { rank: number; place_id: string; name: string }[] }[];
+};
+
+/** The full scan report (rank at every grid point). Null while Local Falcon is still processing it. */
+export async function getReport(reportKey: string): Promise<LfReportDetail | null> {
+  const r = await callRaw<LfReportDetail>(`/v1/reports/${encodeURIComponent(reportKey)}/`, { report_key: reportKey });
+  return r.status === 202 || !Array.isArray(r.data?.data_points) ? null : r.data;
+}
 
 export const listLocations = () => all<LfLocation>("/v1/locations/", "locations", {}, 20);
 

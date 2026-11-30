@@ -329,7 +329,7 @@ function ImageMaker({
           <label className="label" htmlFor="img_headline">
             Headline
           </label>
-          <input id="img_headline" value={headline} onChange={(e) => setHeadline(e.target.value.replace(/—/g, ","))} placeholder={suggested} className="field" />
+          <input id="img_headline" value={headline} onChange={(e) => setHeadline(e.target.value.replace(/\u2014/g, ","))} placeholder={suggested} className="field" />
         </div>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">

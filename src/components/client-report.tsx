@@ -242,7 +242,7 @@ const CSS = `
 .cr .brandname{font-family:var(--disp);font-weight:700;font-size:1.15rem;letter-spacing:.04em;text-transform:uppercase}
 .cr .hero h1{font-size:clamp(2.5rem,7.2vw,4.6rem);font-weight:700}
 .cr .hl{color:var(--on-dark)}
-.cr .lede{color:var(--hero-muted);font-size:clamp(1.05rem,2.4vw,1.3rem);max-width:46ch;margin-top:20px;line-height:1.5;white-space:pre-wrap}
+.cr .lede{color:var(--hero-muted);font-size:clamp(1.05rem,2.4vw,1.3rem);max-width:none;margin-top:20px;line-height:1.5;white-space:pre-wrap}
 .cr .meta{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:30px;color:var(--hero-muted);font-size:.9rem}
 .cr .meta b{color:var(--hero-fg);font-weight:600}
 .cr .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:38px}
@@ -256,7 +256,7 @@ const CSS = `
 .cr section.alt{background:var(--surface-2)}
 .cr .sec-head{margin-bottom:8px}.cr .sec-head .eyebrow{color:var(--ink)}
 .cr h2.big{font-size:clamp(1.9rem,4.6vw,2.9rem);font-weight:700}
-.cr .sec-sub{color:var(--muted);max-width:62ch;margin-top:12px;font-size:1.02rem}
+.cr .sec-sub{color:var(--muted);max-width:none;margin-top:12px;font-size:1.02rem}
 .cr .sec-sub b{color:var(--fg)}
 .cr .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px;transition:transform .25s,box-shadow .25s,border-color .25s}
 .cr .card:hover{transform:translateY(-4px);box-shadow:0 16px 36px rgba(0,0,0,.1);border-color:var(--accent)}
@@ -289,7 +289,7 @@ const CSS = `
 .cr .cite{background:var(--hero-bg);color:var(--hero-fg);border-radius:16px;padding:clamp(24px,4vw,38px);margin-top:32px}
 .cr .cite .eyebrow{color:var(--on-dark)}
 .cr .cite h3{font-size:clamp(1.6rem,4vw,2.3rem);font-weight:700;text-transform:none;letter-spacing:0;margin-top:14px}
-.cr .cite .cp{color:var(--hero-muted);max-width:64ch;margin-top:12px}
+.cr .cite .cp{color:var(--hero-muted);max-width:none;margin-top:12px}
 .cr .urls{display:flex;flex-direction:column;gap:10px;margin-top:24px}
 .cr .u{display:flex;align-items:center;gap:13px;flex-wrap:wrap;background:rgba(255,255,255,.05);border:1px solid var(--hero-line);border-radius:10px;padding:13px 16px;transition:transform .25s,border-color .25s;color:inherit;text-decoration:none}
 .cr .u:hover{transform:translateX(5px);border-color:var(--on-dark)}
@@ -311,7 +311,7 @@ const CSS = `
 .cr .dcard .lk:hover{text-decoration:underline}
 .cr .dlist{display:flex;flex-direction:column;gap:16px;margin-top:28px}.cr .dlist .card:hover{transform:none}
 .cr .dcard .dn{font-family:var(--disp);font-size:.85rem;font-weight:600;color:var(--muted);margin-left:6px}
-.cr ul.chk.dcols{display:block;columns:3 250px;column-gap:32px}.cr ul.chk.dcols li{break-inside:avoid;-webkit-column-break-inside:avoid;margin-bottom:12px}
+.cr ul.chk.dcols{display:block;columns:3 250px;column-gap:32px}.cr ul.chk.dcols.n1{columns:1}.cr ul.chk.dcols.n2{columns:2 250px}.cr ul.chk.dcols li{break-inside:avoid;-webkit-column-break-inside:avoid;margin-bottom:12px}
 .cr .wins{display:flex;flex-direction:column;gap:12px;margin-top:24px}
 .cr .win{display:flex;gap:14px;align-items:flex-start;font-size:1.12rem;font-weight:500;line-height:1.4}
 .cr .win i{flex:0 0 auto;width:28px;height:28px;border-radius:8px;background:var(--soft);color:var(--ink);display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:700}
@@ -751,7 +751,7 @@ export function ClientReport({ snap, preview = false }: { snap: ClientSnapshot; 
                   <h3>
                     {type} <span className="dn">{list.length}</span>
                   </h3>
-                  <ul className="chk dcols">
+                  <ul className={`chk dcols n${Math.min(list.length, 3)}`}>
                     {list.map((a, i) => (
                       <li key={i}>
                         {a.title}

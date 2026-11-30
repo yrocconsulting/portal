@@ -7,6 +7,6 @@
  */
 export function reportLinkBase(origin: string, whiteLabel: boolean): string {
   if (whiteLabel) return `${origin}/r`;
-  const site = process.env.REPORT_LINK_BASE?.trim() || "";
+  const site = process.env.REPORT_LINK_BASE?.trim() || (process.env.VERCEL_ENV === "production" ? "https://yrocconsulting.com/reports" : "");
   return (site || `${origin}/r`).replace(/\/$/, "");
 }

@@ -309,6 +309,9 @@ const CSS = `
 .cr .dcard{border-top:3px solid var(--accent)}.cr .dcard h3{font-size:1.08rem;margin-bottom:12px}
 .cr .dcard .lk{display:block;font-family:var(--disp);font-weight:600;letter-spacing:.02em;color:var(--ink);word-break:break-word;text-decoration:none}
 .cr .dcard .lk:hover{text-decoration:underline}
+.cr .dlist{display:flex;flex-direction:column;gap:16px;margin-top:28px}.cr .dlist .card:hover{transform:none}
+.cr .dcard .dn{font-family:var(--disp);font-size:.85rem;font-weight:600;color:var(--muted);margin-left:6px}
+.cr ul.chk.dcols{display:block;columns:3 250px;column-gap:32px}.cr ul.chk.dcols li{break-inside:avoid;-webkit-column-break-inside:avoid;margin-bottom:12px}
 .cr .wins{display:flex;flex-direction:column;gap:12px;margin-top:24px}
 .cr .win{display:flex;gap:14px;align-items:flex-start;font-size:1.12rem;font-weight:500;line-height:1.4}
 .cr .win i{flex:0 0 auto;width:28px;height:28px;border-radius:8px;background:var(--soft);color:var(--ink);display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:700}
@@ -741,11 +744,14 @@ export function ClientReport({ snap, preview = false }: { snap: ClientSnapshot; 
               <span className="eyebrow">Everything We Shipped</span>
             </div>
             <h2 className="big">The complete deliverables.</h2>
-            <div className="grid3">
+            {/* One full-width card per type, items flowing into columns, so a long list never leaves short cards half empty. */}
+            <div className="dlist">
               {[...byType.entries()].map(([type, list]) => (
                 <div key={type} className="card dcard">
-                  <h3>{type}</h3>
-                  <ul className="chk">
+                  <h3>
+                    {type} <span className="dn">{list.length}</span>
+                  </h3>
+                  <ul className="chk dcols">
                     {list.map((a, i) => (
                       <li key={i}>
                         {a.title}

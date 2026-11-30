@@ -2,7 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { PR_ITEM_PATTERN } from "@/lib/press-release";
 import { itemDone } from "@/lib/report-progress";
-import { gbpPositive, type Results } from "@/lib/reports";
+import { gbpPositive, localPositive, type Results } from "@/lib/reports";
 import { supabaseUrl } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 
@@ -50,6 +50,7 @@ export type ClientSnapshot = {
   cited?: { url: string; platforms: string[]; built: boolean }[];
   media?: { kind: "ai" | "gsc" | "pr" | "other"; url: string; caption: string | null }[];
   pr?: { title: string; url: string | null }[];
+  local?: { keyword: string; platform: string; date: string; solv: number; atrp: number | null; grid: string | null; heatmap: string | null; previous: { solv: number; atrp: number | null } | null }[] | null;
   gbp?: {
     month: { views: number; calls: number; website_clicks: number; directions: number };
     previous: { views: number; calls: number; website_clicks: number; directions: number } | null;
@@ -159,6 +160,22 @@ export async function buildSnapshot(reportId: string): Promise<ClientSnapshot> {
         }
       : null;
 
+  // Local Falcon map grids: scores and the heat map image. Same show/auto/hide rule.
+  const showLocal = r.lf_display === "show" || (r.lf_display !== "hide" && localPositive(results));
+  const local: ClientSnapshot["local"] =
+    results.local?.length && showLocal
+      ? results.local.slice(0, 4).map((l) => ({
+          keyword: l.keyword,
+          platform: l.platform,
+          date: l.date,
+          solv: l.solv,
+          atrp: l.atrp,
+          grid: l.grid,
+          heatmap: safeUrl(l.heatmap),
+          previous: l.previous ? { solv: l.previous.solv, atrp: l.previous.atrp } : null,
+        }))
+      : null;
+
   // AI: prompts where most AI platforms recommend the client, with counts per platform.
   let ai: ClientSnapshot["ai"] = null;
   if (results.ai) {
@@ -232,5 +249,6 @@ export async function buildSnapshot(reportId: string): Promise<ClientSnapshot> {
     media: (media ?? []).filter((m) => m.kind !== "gsc" || !!gsc).map((m) => ({ kind: m.kind as "ai" | "gsc" | "pr" | "other", url: mediaUrl(m.path), caption: m.caption })),
     pr,
     gbp,
+    local,
   };
 }

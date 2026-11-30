@@ -40,6 +40,13 @@ marketing site (`yrocconsulting/staging`). Users: internal staff (1 to 5 people)
   lead. Client reports show totals only (`gbp_display`, auto = when it's up), never review text or names.
   Needs Google's API access approval (quota is 0 until then). Tests: `tests/mock-gbp.cjs` (port 4040,
   GBP_API_BASE / GBP_AUTH_URL / GBP_TOKEN_URL) and `tests/e2e-gbp.cjs`.
+- Local Falcon (`src/lib/localfalcon/`, `/local-rankings`): map rank grid scans (heat maps). Read only: lists
+  locations and scan reports, never runs scans or searches (credits). Key: env LOCALFALCON_API_KEY (form field
+  `api_key`). Synced daily by the cron and by Sync now: 18 months the first time, then the last 2 weeks again.
+  Locations match clients by linked Business Profile or website domain unless an admin picks one (bulk upserts
+  always carry client_id/matched_by so an admin's choice is never wiped). Client page card, Growth chart (SoLV
+  per keyword), monthly results (`results.local`) and a client report section (`lf_display`, auto = SoLV up).
+  Tests: `tests/mock-localfalcon.cjs` (port 4050, LOCALFALCON_API_BASE) and `tests/e2e-localfalcon.cjs`.
 - AI visibility: the website repo's Monday `ai-stats` job posts full ProRankTracker results to
   `/api/prt/ingest` (secret `PRT_INGEST_SECRET` here, `PORTAL_INGEST_SECRET` there). Results are stored
   by domain and joined to clients via `tracking_domain ?? domain` at read time.

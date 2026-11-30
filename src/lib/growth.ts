@@ -13,6 +13,8 @@ export type GrowthData = {
   google: { week: string; clicks: number; impressions: number }[];
   maps: { week: string; views: number; actions: number }[];
   prompts: { prompt: string; points: { week: string; visibility: number }[] }[];
+  /** Local Falcon map grids: per keyword (and platform), the last scan of each week. */
+  local: { key: string; keyword: string; platform: string; points: { week: string; solv: number; atrp: number | null }[] }[];
   domain: string | null;
   site: string | null;
 };
@@ -45,9 +47,10 @@ export async function loadGrowth(c: { id: string; domain: string | null; trackin
   const domain = trackedDomain(c);
   const since = addDays(new Date().toISOString().slice(0, 10), -400);
 
-  const [{ data: sites }, { data: locs }, { data: ai }, { data: prompts }] = await Promise.all([
+  const [{ data: sites }, { data: locs }, { data: lfLocs }, { data: ai }, { data: prompts }] = await Promise.all([
     db.from("gsc_sites").select("site_url, domain"),
     db.from("gbp_locations").select("name").eq("client_id", c.id),
+    db.from("lf_locations").select("place_id").eq("client_id", c.id),
     domain
       ? db.from("prt_site_results").select("report_date, visibility, appearances, prompts").eq("domain", domain).gte("report_date", since).order("report_date")
       : Promise.resolve({ data: [] as { report_date: string; visibility: number; appearances: number; prompts: number }[] }),
@@ -58,14 +61,25 @@ export async function loadGrowth(c: { id: string; domain: string | null; trackin
   const site = siteForClient(c, (sites ?? []) as { site_url: string; domain: string }[]);
   const names = (locs ?? []).map((l) => l.name);
 
-  const [{ data: gsc }, { data: gbp }] = await Promise.all([
+  const places = (lfLocs ?? []).map((l) => l.place_id);
+  const [{ data: gsc }, { data: gbp }, { data: scans }] = await Promise.all([
     site
       ? db.from("gsc_daily").select("date, clicks, impressions").eq("site_url", site).gte("date", since).order("date").limit(1000)
       : Promise.resolve({ data: [] as { date: string; clicks: number; impressions: number }[] }),
     names.length
       ? db.from("gbp_daily").select("date, views_search, views_maps, calls, website_clicks, directions").in("location", names).gte("date", since).limit(20000)
       : Promise.resolve({ data: [] as { date: string; views_search: number; views_maps: number; calls: number; website_clicks: number; directions: number }[] }),
+    places.length
+      ? db.from("lf_scans").select("keyword, platform, scanned_at, solv, atrp").in("place_id", places).gte("scanned_at", since).order("scanned_at").limit(5000)
+      : Promise.resolve({ data: [] as { keyword: string; platform: string; scanned_at: string; solv: number | null; atrp: number | null }[] }),
   ]);
+  const local = new Map<string, { key: string; keyword: string; platform: string; byWeek: Map<string, { solv: number; atrp: number | null }> }>();
+  for (const s of scans ?? []) {
+    const key = `${s.platform}|${s.keyword.toLowerCase()}`;
+    const g = local.get(key) ?? { key, keyword: s.keyword, platform: s.platform, byWeek: new Map() };
+    g.byWeek.set(monday(s.scanned_at.slice(0, 10)), { solv: Number(s.solv ?? 0), atrp: s.atrp === null ? null : Number(s.atrp) }); // ordered, so the week's last scan wins
+    local.set(key, g);
+  }
 
   // Several Maps locations: add them up per day first.
   const gbpDays = new Map<string, { date: string; views: number; actions: number }>();
@@ -84,6 +98,9 @@ export async function loadGrowth(c: { id: string; domain: string | null; trackin
     google: weekly(gsc ?? [], (r) => ({ clicks: r.clicks, impressions: r.impressions })),
     maps: weekly([...gbpDays.values()], (r) => ({ views: r.views, actions: r.actions })),
     prompts: [...byPrompt.entries()].map(([prompt, points]) => ({ prompt, points })),
+    local: [...local.values()]
+      .map((g) => ({ key: g.key, keyword: g.keyword, platform: g.platform, points: [...g.byWeek.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([week, v]) => ({ week, ...v })) }))
+      .sort((a, b) => b.points.length - a.points.length),
     domain,
     site,
   };

@@ -43,7 +43,7 @@ function Tile({ label, value, sub, good }: { label: string; value: string; sub: 
   );
 }
 
-type ChartKey = "overall" | "ai" | "clicks" | "impressions" | "maps";
+type ChartKey = "overall" | "ai" | "clicks" | "impressions" | "maps" | "local";
 
 export function GrowthBoard({ data, clientName, industry, whiteLabel }: { data: GrowthData; clientName: string; industry: string | null; whiteLabel: boolean }) {
   const [range, setRange] = useState<RangeKey>("6m");
@@ -56,6 +56,10 @@ export function GrowthBoard({ data, clientName, industry, whiteLabel }: { data: 
   const ai = inRange(data.ai);
   const google = inRange(data.google);
   const maps = inRange(data.maps);
+  const [localKey, setLocalKey] = useState(data.local[0]?.key ?? "");
+  const localSel = data.local.find((l) => l.key === localKey) ?? data.local[0];
+  const localPts = localSel ? inRange(localSel.points) : [];
+  const platformName = (p: string) => ({ google: "Google Maps", apple: "Apple Maps", gaio: "AI Overviews", aimode: "AI Mode", chatgpt: "ChatGPT", gemini: "Gemini", grok: "Grok" })[p] ?? p;
 
   const overall = [
     indexed("ai", "AI answers", SERIES_COLORS.ai, ai.map((r) => ({ week: r.week, v: r.appearances }))),
@@ -85,6 +89,15 @@ export function GrowthBoard({ data, clientName, industry, whiteLabel }: { data: 
           source: "Google Business Profile, weekly totals.",
         }
       : null,
+    local:
+      localSel && localPts.length
+        ? {
+            title: `Map visibility for "${localSel.keyword}"`,
+            series: [{ key: "solv", label: "Share of local voice", color: SERIES_COLORS.maps, points: localPts.map((p) => ({ week: p.week, y: p.solv })) }],
+            yFormat: (n: number) => `${Math.round(n)}%`,
+            source: `Share of local voice: how often the business is in the top 3 across a ${platformName(localSel.platform)} rank grid. Local Falcon scans.`,
+          }
+        : null,
   };
 
   const aiFirst = ai[0];
@@ -100,6 +113,10 @@ export function GrowthBoard({ data, clientName, industry, whiteLabel }: { data: 
   if (ci !== null) tiles.push({ label: "Google impressions", value: pct(ci), sub: "last 4 wks vs first 4", good: ci > 0 ? true : ci < 0 ? false : null });
   const cc = change(google.map((r) => r.clicks));
   if (cc !== null) tiles.push({ label: "Google clicks", value: pct(cc), sub: "last 4 wks vs first 4", good: cc > 0 ? true : cc < 0 ? false : null });
+  if (localPts.length > 1) {
+    const d = Math.round(localPts[localPts.length - 1].solv - localPts[0].solv);
+    tiles.push({ label: "Map visibility", value: `${Math.round(localPts[localPts.length - 1].solv)}%`, sub: `${d >= 0 ? "+" : ""}${d} pts SoLV, "${localSel!.keyword}"`, good: d > 0 ? true : d < 0 ? false : null });
+  }
   const cm = change(maps.map((r) => r.actions));
   if (cm !== null) tiles.push({ label: "Maps actions", value: pct(cm), sub: "calls, clicks, directions", good: cm > 0 ? true : cm < 0 ? false : null });
 
@@ -119,7 +136,7 @@ export function GrowthBoard({ data, clientName, industry, whiteLabel }: { data: 
   );
   const [allPrompts, setAllPrompts] = useState(false);
 
-  const nothing = !data.ai.length && !data.google.length && !data.maps.length;
+  const nothing = !data.ai.length && !data.google.length && !data.maps.length && !data.local.length;
   if (nothing) {
     return (
       <p className="card p-6 text-sm text-muted">
@@ -182,6 +199,29 @@ export function GrowthBoard({ data, clientName, industry, whiteLabel }: { data: 
           </section>
         )}
       </div>
+
+      {data.local.length > 0 && (
+        <section className="card min-w-0 overflow-hidden p-4" data-chart="local">
+          <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-semibold">Local map rankings</h2>
+              <p className="text-sm text-muted">Share of local voice from Local Falcon grids: how often the business is in the top 3 across the area. The last scan of each week.</p>
+            </div>
+            <select value={localSel?.key} onChange={(e) => setLocalKey(e.target.value)} className="field w-auto max-w-xs py-1.5 text-sm" aria-label="Keyword">
+              {data.local.map((l) => (
+                <option key={l.key} value={l.key}>
+                  {l.keyword} ({platformName(l.platform)})
+                </option>
+              ))}
+            </select>
+          </div>
+          {charts.local ? (
+            <LineChart series={charts.local.series} yFormat={charts.local.yFormat} label={`Share of local voice by week for ${localSel?.keyword}`} />
+          ) : (
+            <p className="py-6 text-center text-sm text-muted">No scans for this keyword in this range.</p>
+          )}
+        </section>
+      )}
 
       {prompts.length > 0 && (
         <section className="card" data-chart="prompts">

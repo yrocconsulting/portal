@@ -20,7 +20,8 @@ export function ResultsCard({ results, at }: { results: Results; at: string | nu
   const g = results.gsc;
   const a = results.ai;
   const b = results.gbp;
-  if (!g && !a && !b) {
+  const l = results.local ?? [];
+  if (!g && !a && !b && !l.length) {
     return (
       <p className="text-sm text-muted">
         No Google Search or AI visibility data for this client and month. Connect their Search Console property or tracked domain, then refresh.
@@ -49,6 +50,13 @@ export function ResultsCard({ results, at }: { results: Results; at: string | nu
     tiles.push({ label: "Profile views", value: n(b.month.views), sub: <Delta now={b.month.views} before={b.previous?.views} /> });
     tiles.push({ label: "Google rating", value: b.rating ? b.rating.toFixed(1) : "none", sub: <span className="text-xs text-muted">{n(b.reviews)} reviews, {b.new_reviews} new</span> });
   }
+  for (const x of l.slice(0, 3)) {
+    tiles.push({
+      label: `Map SoLV: ${x.keyword}`,
+      value: `${Math.round(x.solv)}%`,
+      sub: x.previous ? <Delta now={x.solv} before={x.previous.solv} fmt={(v) => `${Math.round(v)} pts`} /> : <span className="text-xs text-muted">first scan</span>,
+    });
+  }
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
@@ -69,6 +77,7 @@ export function ResultsCard({ results, at }: { results: Results; at: string | nu
         )}
         {a && <>AI visibility: {a.domain}. </>}
         {b && <>Business Profile: data through {fmtDate(b.through)}. </>}
+        {l.length > 0 && <>Local Falcon: {l.length} keyword{l.length === 1 ? "" : "s"} scanned this month. </>}
         {at && <>Saved {fmtDate(at)}.</>}
       </p>
     </div>

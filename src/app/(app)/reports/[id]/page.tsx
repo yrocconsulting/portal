@@ -6,7 +6,7 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { requireStaff, staffName } from "@/lib/auth";
 import { fmtDateTime } from "@/lib/format";
 import { progress } from "@/lib/report-progress";
-import { gbpPositive, monthLabel, type Results } from "@/lib/reports";
+import { gbpPositive, localPositive, monthLabel, type Results } from "@/lib/reports";
 import { reportLinkBase } from "@/lib/report-link";
 import { createClient } from "@/lib/supabase/server";
 import { deleteReport } from "../actions";
@@ -120,6 +120,9 @@ export default async function ReportPage({ params }: PageProps<"/reports/[id]">)
         gbpDisplay={r.gbp_display ?? "auto"}
         gbpAuto={gbpPositive((r.results ?? {}) as Results)}
         hasGbp={!!((r.results ?? {}) as Results).gbp}
+        lfDisplay={r.lf_display ?? "auto"}
+        lfAuto={localPositive((r.results ?? {}) as Results)}
+        hasLf={!!((r.results ?? {}) as Results).local?.length}
         media={(media ?? []).map((m) => ({ id: m.id, kind: m.kind, caption: m.caption, url: mediaUrl(m.path), read_at: m.read_at, read_note: m.read_note }))}
         quotes={(quotes ?? []) as DesignQuote[]}
         clientName={client.name}

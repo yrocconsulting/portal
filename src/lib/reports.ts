@@ -8,8 +8,28 @@ export type Results = {
   // partial_days: when the month isn't over yet, the comparison uses the same days of the previous month.
   gsc?: { site: string; month: GscMonth; previous: GscMonth | null; through?: string; partial_days?: number };
   ai?: { domain: string; report_date: string; visibility: number; appearances: number; mentions: number; links: number; prompts: number; strong_prompts: number };
+  local?: LocalResult[];
   gbp?: { month: GbpMonth; previous: GbpMonth | null; through: string; partial_days?: number; rating: number | null; reviews: number; new_reviews: number };
 };
+
+/** Local Falcon: the month's last scan per keyword, compared with the last scan before the month. */
+export type LocalResult = {
+  keyword: string;
+  platform: string;
+  date: string;
+  solv: number;
+  atrp: number | null;
+  arp: number | null;
+  grid: string | null;
+  heatmap: string | null;
+  previous: { date: string; solv: number; atrp: number | null } | null;
+};
+
+/** Map rankings show on the client report when the team says so, or (auto) when share of local voice went up overall. */
+export function localPositive(r: Results): boolean {
+  const withPrev = (r.local ?? []).filter((l) => l.previous);
+  return withPrev.length > 0 && withPrev.reduce((a, l) => a + (l.solv - l.previous!.solv), 0) > 0;
+}
 
 export type GbpMonth = { views: number; calls: number; website_clicks: number; directions: number };
 
@@ -69,6 +89,43 @@ export async function computeResults(
       // Compare like with like: a month in progress against the same days of the previous month.
       const prev = (days ?? []).filter((d) => d.date < start && (partial === undefined || Number(d.date.slice(8, 10)) <= partial));
       out.gsc = { site, month: sumDays(cur), previous: prev.length ? sumDays(prev) : null, through, partial_days: partial };
+    }
+  }
+
+  // Local Falcon map grids.
+  if (client.id) {
+    const { data: places } = await supabase.from("lf_locations").select("place_id").eq("client_id", client.id);
+    if (places?.length) {
+      const { data: scans } = await supabase
+        .from("lf_scans")
+        .select("keyword, platform, scanned_at, solv, atrp, arp, grid_size, radius, measurement, heatmap")
+        .in("place_id", places.map((p) => p.place_id))
+        .lte("scanned_at", `${end}T23:59:59Z`)
+        .order("scanned_at", { ascending: false })
+        .limit(2000);
+      const groups = new Map<string, NonNullable<typeof scans>>();
+      for (const s of scans ?? []) {
+        const k = `${s.platform}|${s.keyword.toLowerCase()}`;
+        groups.set(k, [...(groups.get(k) ?? []), s]);
+      }
+      const local: LocalResult[] = [];
+      for (const g of groups.values()) {
+        const cur = g.find((s) => s.scanned_at.slice(0, 10) >= start);
+        if (!cur) continue;
+        const prev = g.find((s) => s.scanned_at.slice(0, 10) < start);
+        local.push({
+          keyword: cur.keyword,
+          platform: cur.platform,
+          date: cur.scanned_at.slice(0, 10),
+          solv: Number(cur.solv ?? 0),
+          atrp: cur.atrp === null ? null : Number(cur.atrp),
+          arp: cur.arp === null ? null : Number(cur.arp),
+          grid: cur.grid_size ? `${cur.grid_size}x${cur.grid_size}${cur.radius ? `, ${cur.radius} ${cur.measurement ?? "mi"}` : ""}` : null,
+          heatmap: cur.heatmap,
+          previous: prev ? { date: prev.scanned_at.slice(0, 10), solv: Number(prev.solv ?? 0), atrp: prev.atrp === null ? null : Number(prev.atrp) } : null,
+        });
+      }
+      if (local.length) out.local = local.sort((a, b) => b.solv - a.solv).slice(0, 8);
     }
   }
 

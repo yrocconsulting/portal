@@ -296,6 +296,10 @@ const CSS = `
 .cr .win i{flex:0 0 auto;width:28px;height:28px;border-radius:8px;background:var(--soft);color:var(--ink);display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:700}
 .cr .gstats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:26px}
 @media(max-width:620px){.cr .gstats{grid-template-columns:1fr}}
+.cr .lgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-top:26px}@media(min-width:900px){.cr .lgrid.three{grid-template-columns:repeat(3,1fr)}}@media(max-width:700px){.cr .lgrid{grid-template-columns:1fr}}
+.cr .lcard{overflow:hidden;padding:0}.cr .lcard img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;background:var(--surface-2)}
+.cr .lcard .lb{padding:16px 18px}.cr .lcard .kw{font-weight:700;font-size:1.05rem}.cr .lcard .meta{color:var(--muted);font-size:.8rem;margin-top:2px}
+.cr .lcard .nums{display:flex;gap:22px;margin-top:12px}.cr .lcard .nums .n{font-family:var(--disp);font-weight:700;font-size:1.9rem;line-height:1}.cr .lcard .nums .l{color:var(--muted);font-size:.78rem;margin-top:4px}
 .cr .gstats.four{grid-template-columns:repeat(4,1fr)}@media(max-width:900px){.cr .gstats.four{grid-template-columns:repeat(2,1fr)}}
 .cr .gstat .n{font-family:var(--disp);font-weight:700;font-size:2.4rem;line-height:1}
 .cr .gstat .l{color:var(--muted);font-size:.86rem;margin-top:6px}
@@ -332,6 +336,7 @@ export function ClientReport({ snap, preview = false }: { snap: ClientSnapshot; 
   const ai = snap.ai;
   const g = snap.gsc;
   const b = snap.gbp;
+  const local = snap.local ?? [];
   const media = snap.media ?? [];
   const wins = lines(snap.headline);
   const next = lines(snap.next);
@@ -613,6 +618,56 @@ export function ClientReport({ snap, preview = false }: { snap: ClientSnapshot; 
                   <div className="n tnum">{n(b.month[k])}</div>
                   <div className="l">{label}</div>
                   <Change now={b.month[k]} before={b.previous?.[k]} />
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {local.length > 0 && (
+        <section className="band alt" data-local>
+          <div className="wrap">
+            <div className="sec-head">
+              <span className="eyebrow">Local Map Rankings</span>
+            </div>
+            <h2 className="big">
+              {local.some((l) => l.previous && l.solv > l.previous.solv) ? `${snap.client} is showing up across more of the map.` : `Where ${snap.client} shows up on the map.`}
+            </h2>
+            <p className="sec-sub">
+              Each map is a grid of searches around the business. Green points are where {snap.client} ranks in the top 3; red is where it ranks low or isn&apos;t found. <b>Share of local voice</b>{" "}
+              is the percent of the grid where it&apos;s in the top 3.
+            </p>
+            <div className={`lgrid ${local.length === 3 ? "three" : ""}`}>
+              {local.map((l) => (
+                <div key={`${l.platform}-${l.keyword}`} className="card lcard">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {l.heatmap && <img src={l.heatmap} alt={`Map ranking grid for "${l.keyword}"`} loading="lazy" referrerPolicy="no-referrer" />}
+                  <div className="lb">
+                    <div className="kw">&ldquo;{l.keyword}&rdquo;</div>
+                    <div className="meta">
+                      {l.platform === "google" ? "Google Maps" : l.platform === "apple" ? "Apple Maps" : l.platform}
+                      {l.grid ? ` · ${l.grid} grid` : ""} · scanned {new Date(`${l.date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}
+                    </div>
+                    <div className="nums">
+                      <div>
+                        <div className="n tnum">{Math.round(l.solv)}%</div>
+                        <div className="l">Share of local voice</div>
+                        {l.previous && Math.round(l.solv - l.previous.solv) !== 0 && (
+                          <span className={`cr-chg ${l.solv > l.previous.solv ? "up" : "down"}`}>
+                            {l.solv > l.previous.solv ? "▲" : "▼"} {Math.abs(Math.round(l.solv - l.previous.solv))} pts vs last month
+                          </span>
+                        )}
+                      </div>
+                      {l.atrp !== null && (
+                        <div>
+                          <div className="n tnum">{l.atrp.toFixed(1)}</div>
+                          <div className="l">Average rank (lower is better)</div>
+                          {l.previous && l.previous.atrp !== null && <Change now={l.atrp} before={l.previous.atrp} lowerIsBetter />}
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>

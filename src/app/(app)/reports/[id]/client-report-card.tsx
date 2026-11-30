@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { publishClientReport, saveClientNote, unpublishClientReport } from "../actions";
 
 export function ClientReportCard({
-  origin,
+  linkBase,
   reportId,
   note: initialNote,
   token,
@@ -15,7 +15,7 @@ export function ClientReportCard({
   whiteLabel,
   changedSincePublish,
 }: {
-  origin: string;
+  linkBase: string;
   reportId: string;
   note: string;
   token: string | null;
@@ -31,7 +31,7 @@ export function ClientReportCard({
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const url = token ? `${origin}/r/${token}` : null;
+  const url = token ? `${linkBase}/${token}` : null;
   const when = (d: string) => new Date(d).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
   const publish = () =>

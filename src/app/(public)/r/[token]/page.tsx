@@ -31,6 +31,8 @@ export async function generateMetadata({ params }: PageProps<"/r/[token]">): Pro
     description: snap ? `Search and AI visibility report for ${snap.client}` : undefined,
     robots: { index: false, follow: false, nocache: true },
     referrer: "no-referrer",
+    // The website only serves Yroc-branded reports at yrocconsulting.com/reports/; white label stays here.
+    other: { "report-brand": snap?.brand ?? "none" },
   };
 }
 

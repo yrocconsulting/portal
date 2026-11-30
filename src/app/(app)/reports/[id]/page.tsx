@@ -7,6 +7,7 @@ import { requireStaff, staffName } from "@/lib/auth";
 import { fmtDateTime } from "@/lib/format";
 import { progress } from "@/lib/report-progress";
 import { gbpPositive, monthLabel, type Results } from "@/lib/reports";
+import { reportLinkBase } from "@/lib/report-link";
 import { createClient } from "@/lib/supabase/server";
 import { deleteReport } from "../actions";
 import { ResultsCard } from "../results-card";
@@ -96,7 +97,7 @@ export default async function ReportPage({ params }: PageProps<"/reports/[id]">)
       )}
 
       <ClientReportCard
-        origin={origin}
+        linkBase={reportLinkBase(origin, !!client.white_label)}
         reportId={r.id}
         note={r.client_note ?? ""}
         token={r.share_token}

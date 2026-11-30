@@ -60,6 +60,10 @@ marketing site (`yrocconsulting/staging`). Users: internal staff (1 to 5 people)
   client sees; keep it client-safe. Public page `/r/[token]` uses the anonymous key and the
   `get_shared_report()` function, never the secret key. White label (`brand: "none"`) must never
   render "Yroc" anywhere, including titles and metadata.
+- Report links: `reportLinkBase()` (`src/lib/report-link.ts`). Yroc-branded reports link to
+  yrocconsulting.com/reports/<token>, which the website serves by fetching `/r/<token>` (its
+  `inc/client-reports.php`; the `report-brand` meta tag tells it white label redirects back here). White label
+  always uses the portal's own /r/ link. Old /r/ links keep working.
 - Fees: `clients.monthly_fee` is admin-only in the UI (client form, client details, Revenue page);
   `updateClientRecord` only touches it when an admin's form includes it. Not shown on the clients list. Changes are logged by trigger
   into `client_fee_history`; `snapshot_revenue()` saves the month's expected total in `revenue_months`.

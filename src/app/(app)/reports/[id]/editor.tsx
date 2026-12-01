@@ -21,6 +21,7 @@ export type EditorItem = {
   count: number | null;
   links: string[];
   notes: string | null;
+  note_private?: boolean;
 };
 export type EditorAction = { id: string; action_type: string | null; title: string; url: string | null; notes: string | null; done_on: string | null; by: string };
 type Report = { id: string; wins: string | null; summary: string | null; next_priorities: string | null; organic_leads: number | null };
@@ -149,7 +150,7 @@ export function ReportEditor({
         summary: text.summary,
         next_priorities: text.next_priorities,
         organic_leads: text.organic_leads === "" ? null : Number(text.organic_leads),
-        items: items.map((i) => ({ id: i.id, status: i.status, count: i.count, links: i.links, notes: i.notes })),
+        items: items.map((i) => ({ id: i.id, status: i.status, count: i.count, links: i.links, notes: i.notes, note_private: !!i.note_private })),
       });
       setMsg(r.error ? { error: r.error } : { ok: true });
       if (!r.error) setDirty(false);
@@ -246,7 +247,12 @@ export function ReportEditor({
                                   ))}
                                 </ul>
                               )}
-                              {it.notes && <p className="whitespace-pre-wrap text-xs">{it.notes}</p>}
+                              {it.notes && (
+                                <p className="whitespace-pre-wrap text-xs">
+                                  {it.notes}
+                                  {it.client_facing && <span className="ml-1 text-muted">{it.note_private ? "(team only)" : "(on the client report)"}</span>}
+                                </p>
+                              )}
                             </>
                           ) : (
                             <>
@@ -257,7 +263,23 @@ export function ReportEditor({
                                 placeholder="Links to the work, one per line"
                                 className="field py-1.5 text-xs"
                               />
-                              <textarea rows={1} value={it.notes ?? ""} onChange={(e) => set(it.id, { notes: e.target.value })} placeholder="Notes" className="field py-1.5 text-xs" />
+                              <div className="space-y-1">
+                                <textarea
+                                  rows={1}
+                                  value={it.notes ?? ""}
+                                  onChange={(e) => set(it.id, { notes: e.target.value })}
+                                  placeholder={it.client_facing && !it.note_private ? "Note for the client: shown on their report" : "Notes (team only)"}
+                                  className={`field py-1.5 text-xs ${it.client_facing && !it.note_private && it.notes ? "border-green/60" : ""}`}
+                                  aria-label={`Notes for ${it.name}`}
+                                />
+                                {it.client_facing && (
+                                  <label className="flex items-center gap-1.5 text-[11px] text-muted">
+                                    <input type="checkbox" checked={!!it.note_private} onChange={(e) => set(it.id, { note_private: e.target.checked })} className="h-3.5 w-3.5" />
+                                    Hide this note from the client
+                                    {!it.note_private && <span className="text-green-d">· the note and links show on the client report</span>}
+                                  </label>
+                                )}
+                              </div>
                             </>
                           )}
                         </div>

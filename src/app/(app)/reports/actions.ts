@@ -54,7 +54,7 @@ export async function startAll(fd: FormData) {
   revalidatePath("/reports");
 }
 
-type ItemInput = { id: string; status: string; count: number | null; links: string[]; notes: string | null };
+type ItemInput = { id: string; status: string; count: number | null; links: string[]; notes: string | null; note_private?: boolean };
 type ReportInput = { wins: string | null; summary: string | null; next_priorities: string | null; organic_leads: number | null; items: ItemInput[] };
 
 const clean = (v: string | null | undefined, max = 20000) => (v && v.trim() ? v.trim().slice(0, max) : null);
@@ -88,6 +88,7 @@ export async function saveReport(reportId: string, input: ReportInput): Promise<
         count: it.count === null || !Number.isFinite(it.count) ? null : Math.max(0, Math.round(it.count)),
         links,
         notes: clean(it.notes, 5000),
+        note_private: !!it.note_private,
       })
       .eq("id", it.id)
       .eq("report_id", reportId);

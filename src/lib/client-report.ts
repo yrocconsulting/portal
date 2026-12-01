@@ -38,7 +38,7 @@ export type ClientSnapshot = {
     trend?: { date: string; visibility: number }[]; // weekly, up to 26 weeks ending this report's week
   } | null;
   actions: { type: string | null; title: string; url: string | null; date: string | null }[];
-  delivered: { section: string; items: { name: string; count: number | null }[] }[];
+  delivered: { section: string; items: { name: string; count: number | null; note?: string | null; links?: string[] }[] }[];
   published_at: string;
   // v2: the new design
   logo?: string | null; // public image URL
@@ -101,23 +101,28 @@ export async function buildSnapshot(reportId: string): Promise<ClientSnapshot> {
   const month = (r.month as string).slice(0, 7);
 
   const [{ data: items }, { data: actions }, { data: quotes }, { data: media }] = await Promise.all([
-    supabase.from("report_items").select("section, name, kind, status, count, target, position, client_facing, links, notes, client_text, client_text_no_notes").eq("report_id", reportId).order("position"),
+    supabase.from("report_items").select("section, name, kind, status, count, target, position, client_facing, links, notes, note_private, client_text, client_text_no_notes").eq("report_id", reportId).order("position"),
     supabase.from("report_actions").select("action_type, title, url, done_on").eq("report_id", reportId).order("done_on", { nullsFirst: false }),
     supabase.from("report_quotes").select("platform, prompt, quote, note, cited_urls").eq("report_id", reportId).order("position"),
     supabase.from("report_media").select("kind, path, caption").eq("report_id", reportId).order("position"),
   ]);
 
   // Only finished, client-facing work (the green rows in the SOP), grouped by section.
-  const delivered = new Map<string, { name: string; count: number | null }[]>();
+  const delivered = new Map<string, ClientSnapshot["delivered"][number]["items"]>();
+  const prPattern = new RegExp(PR_ITEM_PATTERN.replace(/%/g, ".*"), "i");
+  const linkUrl = (l: string) => safeUrl(/^https?:\/\//i.test(l) ? l : /^[\w-]+(\.[\w-]+)+(\/|$)/.test(l) ? `https://${l}` : null);
   for (const it of items ?? []) {
     if (it.kind === "actions" || !it.client_facing) continue;
     const done = itemDone(it) || (it.kind === "count" && (it.count ?? 0) > 0);
     if (!done) continue;
     const key = it.section ?? "Other";
-    // Client wording, not our checklist wording. Notes stay internal; they only pick which sentence to use.
-    const hasNotes = !!(it.notes as string | null)?.trim();
-    const label = (!hasNotes && (it.client_text_no_notes as string | null)?.trim()) || (it.client_text as string | null)?.trim() || it.name;
-    delivered.set(key, [...(delivered.get(key) ?? []), { name: label, count: it.kind === "count" ? it.count ?? null : null }]);
+    // Client wording, not our checklist wording, plus the item's note and links unless the note is marked
+    // private (the press release has its own section, so its note isn't repeated here).
+    const note = (it.notes as string | null)?.trim() || null;
+    const label = (!note && (it.client_text_no_notes as string | null)?.trim()) || (it.client_text as string | null)?.trim() || it.name;
+    const shareable = !it.note_private && !prPattern.test(it.name);
+    const links = shareable ? ((it.links as string[] | null) ?? []).map((l) => linkUrl(l.trim())).filter((l): l is string => !!l).slice(0, 10) : [];
+    delivered.set(key, [...(delivered.get(key) ?? []), { name: label, count: it.kind === "count" ? it.count ?? null : null, note: shareable ? note : null, links }]);
   }
 
   // Press release: shown as soon as the PR task has a link (or is ticked done with a note as the title).

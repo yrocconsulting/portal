@@ -338,6 +338,8 @@ const CSS = `
 .cr .dcard{border-top:3px solid var(--accent)}.cr .dcard h3{font-size:1.08rem;margin-bottom:12px}
 .cr .dcard .lk{display:block;font-family:var(--disp);font-weight:600;letter-spacing:.02em;color:var(--ink);word-break:break-word;text-decoration:none}
 .cr .dcard .lk:hover{text-decoration:underline}
+.cr ul.diam li .inote{display:block;color:var(--muted);font-size:.88rem;margin-top:4px;white-space:pre-wrap;line-height:1.45}
+.cr ul.diam li .ilink{display:block;font-family:var(--disp);font-weight:600;font-size:.86rem;color:var(--ink);text-decoration:none;word-break:break-word;margin-top:3px}.cr ul.diam li .ilink:hover{text-decoration:underline}
 .cr .dlist{display:flex;flex-direction:column;gap:16px;margin-top:28px}.cr .dlist .card:hover{transform:none}
 .cr .dcard .dn{font-family:var(--disp);font-size:.85rem;font-weight:600;color:var(--muted);margin-left:6px}
 .cr ul.chk.dcols{display:block;columns:3 250px;column-gap:32px}.cr ul.chk.dcols.n1{columns:1}.cr ul.chk.dcols.n2{columns:2 250px}.cr ul.chk.dcols li{break-inside:avoid;-webkit-column-break-inside:avoid;margin-bottom:12px}
@@ -769,6 +771,12 @@ export function ClientReport({ snap, preview = false }: { snap: ClientSnapshot; 
                       <li key={it.name}>
                         {it.name}
                         {it.count ? ` (${it.count})` : ""}
+                        {it.note && <span className="inote">{it.note}</span>}
+                        {(it.links ?? []).map((l) => (
+                          <a key={l} className="ilink" href={l} target="_blank" rel="noreferrer">
+                            {path(l)}
+                          </a>
+                        ))}
                       </li>
                     ))}
                   </ul>

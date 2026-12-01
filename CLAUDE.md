@@ -73,6 +73,9 @@ marketing site (`yrocconsulting/staging`). Users: internal staff (1 to 5 people)
   client sees; keep it client-safe. Public page `/r/[token]` uses the anonymous key and the
   `get_shared_report()` function, never the secret key. White label (`brand: "none"`) must never
   render "Yroc" anywhere, including titles and metadata.
+- Client-facing checklist items show `client_text` (or `client_text_no_notes` when the item has no notes) plus the
+  item's note and links, unless the note is marked team-only (`report_items.note_private`). The PR item's note
+  isn't repeated (it has its own section). Non-client-facing items and their notes never show.
 - Report links: `reportLinkBase()` (`src/lib/report-link.ts`). Yroc-branded reports link to
   yrocconsulting.com/reports/<token>, which the website serves by fetching `/r/<token>` (its
   `inc/client-reports.php`; the `report-brand` meta tag tells it white label redirects back here). White label

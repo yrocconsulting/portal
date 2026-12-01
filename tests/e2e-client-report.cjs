@@ -214,6 +214,19 @@ async function publish(page) {
   ok(body.includes("FrigiServe Cold Storage") && body.includes("November 2026"), "client sees their report without signing in");
   ok(body.includes("When AI gets asked about cold storage, it says FrigiServe.") && (await c.locator("h1 .hl").textContent()) === "it says FrigiServe.", "headline with the highlighted words");
   ok((await c.locator(".cr").getAttribute("style")).includes("#c91f26"), "client's brand color used");
+
+  // Screenshots open full size on click (no script needed) and close again without moving the page.
+  await c.locator(".cr-shots a.zoom").first().scrollIntoViewIfNeeded();
+  const y0 = await c.evaluate(() => scrollY);
+  await c.locator(".cr-shots a.zoom").first().click();
+  const lb = c.locator(".lb:target");
+  ok((await lb.count()) === 1 && (await lb.locator("img").isVisible()), "clicking a screenshot opens it full size");
+  ok((await c.evaluate(() => scrollY)) === y0, "page doesn't jump when it opens");
+  await lb.locator(".lb-x").click();
+  ok((await c.locator(".lb:target").count()) === 0 && (await c.evaluate(() => scrollY)) === y0, "Close returns to the same spot");
+  await c.locator(".cr-shots a.zoom").first().click();
+  await c.mouse.click(20, 450);
+  ok((await c.locator(".lb:target").count()) === 0, "clicking outside the image closes it");
   ok(await c.isVisible("img[alt='FrigiServe Cold Storage logo']"), "client's logo shown");
   ok(body.includes("Here's what AI is telling your customers") && (await c.locator(".cr-mk").first().textContent()) === "FrigiServe Cold Storage", "AI quote with the client's name highlighted");
   ok(body.includes("/blast-freezing") && body.includes("Built this month") && body.includes("cited by AI Mode"), "cited page, marked as built this month");

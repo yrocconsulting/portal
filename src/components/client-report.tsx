@@ -209,18 +209,47 @@ function GridBar({ b }: { b: Record<"top3" | "mid" | "low" | "none", number> }) 
   );
 }
 
+/** A short, stable id for a screenshot's full-size view. */
+const shotId = (url: string) => {
+  let h = 0;
+  for (let i = 0; i < url.length; i++) h = (Math.imul(31, h) + url.charCodeAt(i)) | 0;
+  return `shot-${(h >>> 0).toString(36)}`;
+};
+
+/**
+ * Screenshots; click one to see it full size. Plain HTML and CSS (:target), no script, because the copy
+ * served on yrocconsulting.com has its scripts removed. Clicking outside the image or Close returns.
+ */
 function Shots({ items }: { items: NonNullable<ClientSnapshot["media"]> }) {
   if (!items.length) return null;
   return (
-    <div className={`cr-shots ${items.length === 1 ? "one" : ""}`}>
+    <>
+      <div className={`cr-shots ${items.length === 1 ? "one" : ""}`}>
+        {items.map((m) => (
+          <figure key={m.url}>
+            <a href={`#${shotId(m.url)}`} className="zoom" aria-label={`Open ${m.caption ?? "screenshot"} full size`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={m.url} alt={m.caption ?? "Screenshot"} loading="lazy" />
+              <span className="zoom-hint">Click to enlarge</span>
+            </a>
+            {m.caption && <figcaption>{m.caption}</figcaption>}
+          </figure>
+        ))}
+      </div>
       {items.map((m) => (
-        <figure key={m.url}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={m.url} alt={m.caption ?? "Screenshot"} loading="lazy" />
-          {m.caption && <figcaption>{m.caption}</figcaption>}
-        </figure>
+        <div key={m.url} id={shotId(m.url)} className="lb" role="dialog" aria-label={m.caption ?? "Screenshot"}>
+          <a href="#_" className="lb-bg" aria-label="Close" />
+          <figure>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={m.url} alt={m.caption ?? "Screenshot"} loading="lazy" />
+            {m.caption && <figcaption>{m.caption}</figcaption>}
+          </figure>
+          <a href="#_" className="lb-x">
+            Close ✕
+          </a>
+        </div>
       ))}
-    </div>
+    </>
   );
 }
 
@@ -339,6 +368,19 @@ const CSS = `
 .cr .cr-shots figure{margin:0;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
 .cr .cr-shots img{display:block;width:100%;height:auto;border-radius:6px}
 .cr .cr-shots figcaption{text-align:center;color:var(--muted);font-size:.84rem;margin-top:8px}
+.cr .cr-shots a.zoom{display:block;position:relative;cursor:zoom-in}
+.cr .cr-shots .zoom-hint{position:absolute;right:8px;bottom:8px;background:rgba(20,20,20,.78);color:#fff;font-size:.74rem;font-weight:600;padding:4px 9px;border-radius:999px;opacity:0;transition:opacity .2s}
+.cr .cr-shots a.zoom:hover .zoom-hint,.cr .cr-shots a.zoom:focus-visible .zoom-hint{opacity:1}
+@media(hover:none){.cr .cr-shots .zoom-hint{opacity:1}}
+.cr .lb{display:none;position:fixed;inset:0;z-index:100;background:rgba(12,12,12,.96);overflow:auto;padding:56px 16px 24px}
+.cr .lb:target{display:block}
+.cr .lb .lb-bg{position:fixed;inset:0;cursor:zoom-out}
+.cr .lb figure{position:relative;margin:0 auto;max-width:1400px;pointer-events:none}
+.cr .lb img{display:block;width:auto;max-width:100%;height:auto;margin:0 auto;border-radius:8px;background:#fff;pointer-events:auto}
+.cr .lb figcaption{text-align:center;color:#ddd;font-size:.9rem;margin-top:10px}
+.cr .lb .lb-x{position:fixed;top:12px;right:16px;z-index:2;color:#fff;background:rgba(255,255,255,.14);padding:7px 14px;border-radius:999px;text-decoration:none;font-weight:600;font-size:.9rem}
+.cr .lb .lb-x:hover{background:rgba(255,255,255,.26)}
+@media print{.cr .lb,.cr .zoom-hint{display:none!important}}
 .cr .prcard{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:22px;margin-top:22px;display:flex;flex-direction:column;gap:13px}
 .cr .prtitle{font-size:1.15rem;font-weight:600;line-height:1.35}
 .cr .prlink{align-self:flex-start;font-family:var(--disp);text-transform:uppercase;letter-spacing:.05em;font-weight:600;font-size:.9rem;color:#fff;background:var(--accent);padding:10px 18px;border-radius:8px;text-decoration:none}

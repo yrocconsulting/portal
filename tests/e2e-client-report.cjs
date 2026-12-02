@@ -234,7 +234,7 @@ async function publish(page) {
   ok((await c.locator(".shot-lb:target").count()) === 0, "clicking outside the image closes it");
   ok(await c.isVisible("img[alt='FrigiServe Cold Storage logo']"), "client's logo shown");
   ok(body.includes("Here's what AI is telling your customers") && (await c.locator(".cr-mk").first().textContent()) === "FrigiServe Cold Storage", "AI quote with the client's name highlighted");
-  ok(body.includes("/blast-freezing") && body.includes("Built this month") && body.includes("cited by AI Mode"), "cited page, marked as built this month");
+  ok(body.includes("/blast-freezing") && body.includes("New this month") && body.includes("cited by AI Mode") && !body.includes("Built this month"), "cited page logged as a new page: New this month");
   ok(await c.isVisible("img[alt=\"ChatGPT's answer in ProRankTracker\"]"), "ProRankTracker screenshot shown");
   ok(body.includes("5") && body.includes("total appearances in AI answers"), "per-platform counts on the prompt cards");
   ok(body.includes("Now recommended by ChatGPT and Gemini") && body.includes("Great month, thanks for the photos!"), "wins and message shown");

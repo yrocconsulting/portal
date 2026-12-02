@@ -593,7 +593,7 @@ export function ClientReport({ snap, preview = false }: { snap: ClientSnapshot; 
                       <span className="ck">✓</span>
                       <span className="url">{path(u.url)}</span>
                       <span className={`tag ${u.built ? "built" : ""}`}>
-                        {u.built ? "Built this month · " : ""}cited by {u.platforms.map(platformLabel).join(", ")}
+                        {u.work === "new" ? "New this month · " : u.built ? "Updated this month · " : ""}cited by {u.platforms.map(platformLabel).join(", ")}
                       </span>
                     </a>
                   ))}

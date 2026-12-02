@@ -47,7 +47,7 @@ export type ClientSnapshot = {
   site?: string | null; // the client's own website, for the footer
   title?: string | null; // headline; *asterisks* mark the highlighted words
   quotes?: { platform: string; prompt: string | null; quote: string; note: string | null }[];
-  cited?: { url: string; platforms: string[]; built: boolean }[];
+  cited?: { url: string; platforms: string[]; built: boolean; work?: "new" | "updated" | null }[];
   media?: { kind: "ai" | "gsc" | "pr" | "other"; url: string; caption: string | null }[];
   pr?: { title: string; url: string | null }[];
   local?: { keyword: string; platform: string; date: string; solv: number; atrp: number | null; grid: string | null; heatmap: string | null; image?: string | null; buckets?: Record<"top3" | "mid" | "low" | "none", number> | null; previous: { solv: number; atrp: number | null } | null }[] | null;
@@ -77,7 +77,10 @@ export function gscPositive(results: Results): boolean {
   return g.month.clicks > g.previous.clicks || g.month.impressions > g.previous.impressions;
 }
 
-const sameUrl = (a: string, b: string) => a.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "").toLowerCase() === b.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "").toLowerCase();
+/** host + path, lowercase, without www, query (utm tags), hash or trailing slash: the same page is one key. */
+const pageKey = (u: string) => u.replace(/^https?:\/\/(www\.)?/i, "").replace(/[?#].*$/, "").replace(/\/$/, "").toLowerCase();
+const sameUrl = (a: string, b: string) => pageKey(a) === pageKey(b);
+const withoutQuery = (u: string) => u.replace(/[?#].*$/, "");
 
 export async function buildSnapshot(reportId: string): Promise<ClientSnapshot> {
   const supabase = await createClient();
@@ -220,15 +223,20 @@ export async function buildSnapshot(reportId: string): Promise<ClientSnapshot> {
     };
   }
 
-  // Pages AI cited: the client's own URLs from the quotes. "Built" when we delivered that page this month.
-  const actionUrls = (actions ?? []).map((a) => safeUrl(a.url)).filter((u): u is string => !!u);
-  const cited = new Map<string, { url: string; platforms: string[]; built: boolean }>();
+  // Pages AI cited: the client's own URLs from the quotes, one entry per page (tracking tags ignored).
+  // Marked "New this month" when this month's deliverable for that page is a new page, otherwise
+  // "Updated this month" (the homepage is never "new").
+  const worked = (actions ?? []).filter((a) => safeUrl(a.url));
+  const cited = new Map<string, NonNullable<ClientSnapshot["cited"]>[number]>();
   for (const q of quotes ?? []) {
     for (const raw of (q.cited_urls as string[]) ?? []) {
       const url = safeUrl(raw);
       if (!url) continue;
-      const key = url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "").toLowerCase();
-      const entry = cited.get(key) ?? { url, platforms: [], built: actionUrls.some((a) => sameUrl(a, url)) };
+      const key = pageKey(url);
+      const match = worked.find((a) => sameUrl(a.url!, url));
+      const home = !key.includes("/");
+      const work = match ? (!home && /\bnew\b/i.test(match.action_type ?? "") ? "new" : "updated") : null;
+      const entry = cited.get(key) ?? { url: withoutQuery(url), platforms: [], built: !!match, work };
       if (!entry.platforms.includes(q.platform)) entry.platforms.push(q.platform);
       cited.set(key, entry);
     }

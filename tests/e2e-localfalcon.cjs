@@ -147,6 +147,28 @@ async function signIn(page, email) {
     if (results.local?.length !== 4) await new Promise((r) => setTimeout(r, 500));
   }
   ok(results.local?.length === 4 && results.local.filter((l) => l.previous).length === 3, "results: each keyword's month scan vs the scan before the month");
+  // Monthly scans on the 1st: November's report uses the Dec 1 scan (the month just finished) vs Nov 1.
+  sql(`insert into lf_scans (report_key, place_id, keyword, scanned_at, platform, solv, atrp, arp) values
+    ('mo-oct', 'ChIJfrigi', 'roof repair monthly', '2026-10-01T15:00:00Z', 'google', 30, 9, 4),
+    ('mo-nov', 'ChIJfrigi', 'roof repair monthly', '2026-11-01T15:00:00Z', 'google', 47.3, 4.5, 3),
+    ('mo-dec', 'ChIJfrigi', 'roof repair monthly', '2026-12-01T15:00:00Z', 'google', 86.39, 2.41, 2.41)`);
+  await page.click("button:has-text('Refresh results')");
+  let monthly = null;
+  for (let i = 0; i < 30 && !monthly; i++) {
+    const res = JSON.parse(sql(`select results::text from monthly_reports where client_id='${frigi}' and month='2026-11-01'`));
+    monthly = (res.local ?? []).find((l) => l.keyword === "roof repair monthly");
+    if (!monthly) await new Promise((r) => setTimeout(r, 500));
+  }
+  ok(monthly && monthly.date === "2026-12-01" && monthly.previous?.date === "2026-11-01" && monthly.solv === 86.39, "November uses the Dec 1 scan vs Nov 1: " + JSON.stringify(monthly && { date: monthly.date, prev: monthly.previous?.date }));
+  sql("delete from lf_scans where report_key like 'mo-%'");
+  await page.click("button:has-text('Refresh results')");
+  for (let i = 0; i < 30; i++) {
+    const res = JSON.parse(sql(`select results::text from monthly_reports where client_id='${frigi}' and month='2026-11-01'`));
+    if (!(res.local ?? []).some((l) => l.keyword === "roof repair monthly")) break;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  await page.reload();
+
   await page.click("[data-design] > summary");
   ok((await page.isVisible("#lf_display")) && (await page.locator("#lf_display + p").innerText()).includes("Showing"), "design setting: map rankings (auto, showing)");
   await page.click("button:has-text('Publish and get link'), button:has-text('Update published report')");
@@ -156,7 +178,7 @@ async function signIn(page, email) {
   const anon = await browser.newPage();
   await anon.goto(link);
   const sec = await anon.locator("[data-local]").innerText();
-  ok(sec.includes("Share of local voice") && sec.includes("cold storage fort worth") && /pts vs last month/.test(sec), "client report shows map rankings");
+  ok(sec.includes("Share of local voice") && sec.includes("cold storage fort worth") && /pts vs last month/.test(sec), "client report shows map rankings: " + sec.replace(/\s+/g, " ").slice(0, 400));
   ok((await anon.locator("[data-local] img").count()) >= 3, "with a map per keyword");
   ok(sec.includes("Not in top 20") && /Top 3 in \d+ of 49 spots/.test(sec), "color key and grid breakdown on the client report");
   await page.selectOption("#lf_display", "hide");

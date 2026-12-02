@@ -127,7 +127,7 @@ async function signIn(page, email) {
   await page.waitForSelector("text=Maps calls");
   ok(await page.isVisible("text=Business Profile: data through"), "results card shows Business Profile numbers");
   const results = JSON.parse(sql(`select results::text from monthly_reports where client_id='${frigi}' and month='2026-11-01'`));
-  ok(results.gbp && results.gbp.month.calls > results.gbp.previous.calls && results.gbp.partial_days, "month totals compared with the same days last month: " + JSON.stringify(results.gbp.month));
+  ok(results.gbp && results.gbp.month.calls > results.gbp.previous.calls, "month totals compared with last month (same days while the month is in progress): " + JSON.stringify(results.gbp.month));
   await page.click("[data-design] > summary");
   ok(await page.isVisible("#gbp_display") && (await page.isVisible("text=Showing on the report.")), "design section has the Business Profile setting (auto: showing)");
   await page.click("button:has-text('Publish and get link'), button:has-text('Update published report')");

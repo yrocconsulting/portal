@@ -46,6 +46,8 @@ marketing site (`yrocconsulting/staging`). Users: internal staff (1 to 5 people)
   Locations match clients by linked Business Profile or website domain unless an admin picks one (bulk upserts
   always carry client_id/matched_by so an admin's choice is never wiped). Client page card, Growth chart (SoLV
   per keyword), monthly results (`results.local`) and a client report section (`lf_display`, auto = SoLV up).
+  A report month's scan window is the 8th through the 7th of the next month (a scan on Dec 1 is November's result),
+  compared with the latest scan up to the 7th.
   The sync also fetches each new scan's full report (up to 80 per run; 202 = still processing, retried later)
   into `lf_scans.grid` (rank per point) and `competitors` (top 12, client flagged). Scan page
   `/clients/[id]/local/[report_key]`: map image (`image`, ranks on a Google map), scan timeline, grid

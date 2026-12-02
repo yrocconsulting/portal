@@ -95,7 +95,12 @@ export async function computeResults(
     }
   }
 
-  // Local Falcon map grids.
+  // Local Falcon map grids. Scans run at the start of a month show the month just finished, so a month's
+  // window is the 8th through the 7th of the next month: November uses the latest scan from Nov 8 to Dec 7,
+  // compared with the latest scan up to Nov 7. Each scan counts for one month only.
+  const addDays = (ymd: string, n: number) => new Date(Date.parse(`${ymd}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+  const lfFrom = addDays(start, 7);
+  const lfTo = addDays(end, 7);
   if (client.id) {
     const { data: places } = await supabase.from("lf_locations").select("place_id").eq("client_id", client.id);
     if (places?.length) {
@@ -103,7 +108,7 @@ export async function computeResults(
         .from("lf_scans")
         .select("keyword, platform, scanned_at, solv, atrp, arp, grid_size, radius, measurement, heatmap, image, grid")
         .in("place_id", places.map((p) => p.place_id))
-        .lte("scanned_at", `${end}T23:59:59Z`)
+        .lte("scanned_at", `${lfTo}T23:59:59Z`)
         .order("scanned_at", { ascending: false })
         .limit(2000);
       const groups = new Map<string, NonNullable<typeof scans>>();
@@ -113,9 +118,9 @@ export async function computeResults(
       }
       const local: LocalResult[] = [];
       for (const g of groups.values()) {
-        const cur = g.find((s) => s.scanned_at.slice(0, 10) >= start);
+        const cur = g.find((s) => s.scanned_at.slice(0, 10) >= lfFrom);
         if (!cur) continue;
-        const prev = g.find((s) => s.scanned_at.slice(0, 10) < start);
+        const prev = g.find((s) => s.scanned_at.slice(0, 10) < lfFrom);
         local.push({
           keyword: cur.keyword,
           platform: cur.platform,

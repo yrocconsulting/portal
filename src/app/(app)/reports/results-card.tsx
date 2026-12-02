@@ -77,7 +77,7 @@ export function ResultsCard({ results, at }: { results: Results; at: string | nu
         )}
         {a && <>AI visibility: {a.domain}. </>}
         {b && <>Business Profile: data through {fmtDate(b.through)}. </>}
-        {l.length > 0 && <>Local Falcon: {l.length} keyword{l.length === 1 ? "" : "s"} scanned this month. </>}
+        {l.length > 0 && <>Local Falcon: latest scan per keyword from the 8th through the 7th of next month, vs the scan before. </>}
         {at && <>Saved {fmtDate(at)}.</>}
       </p>
     </div>

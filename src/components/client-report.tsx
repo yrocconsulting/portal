@@ -275,12 +275,12 @@ const CSS = `
 .cr .meta{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:30px;color:var(--hero-muted);font-size:.9rem}
 .cr .meta b{color:var(--hero-fg);font-weight:600}
 .cr .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:38px}
-.cr .kpis.c3{grid-template-columns:repeat(3,1fr)}.cr .kpis.c2{grid-template-columns:repeat(2,1fr)}.cr .kpis.c1{grid-template-columns:1fr}
+.cr .kpis.c3{grid-template-columns:repeat(3,1fr)}.cr .kpis.c2,.cr .kpis.c1{grid-template-columns:repeat(4,1fr)}
 .cr .kpi{background:rgba(255,255,255,.04);border:1px solid var(--hero-line);border-radius:12px;padding:18px 16px;transition:transform .25s,border-color .25s}
 .cr .kpi:hover{transform:translateY(-3px);border-color:var(--on-dark)}
 .cr .kpi .n{font-family:var(--disp);font-weight:700;font-size:clamp(2.1rem,5vw,2.9rem);line-height:1;color:var(--on-dark)}
 .cr .kpi .l{color:var(--hero-muted);font-size:.84rem;margin-top:8px;line-height:1.35}
-@media(max-width:620px){.cr .kpis,.cr .kpis.c3{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:620px){.cr .kpis,.cr .kpis.c3,.cr .kpis.c2,.cr .kpis.c1{grid-template-columns:repeat(2,1fr)}}
 .cr section.band{padding-top:48px;padding-bottom:48px}
 .cr section.alt{background:var(--surface-2)}
 .cr .sec-head{margin-bottom:8px}.cr .sec-head .eyebrow{color:var(--ink)}
@@ -421,10 +421,26 @@ export function ClientReport({ snap, preview = false }: { snap: ClientSnapshot; 
     kpis.push({ n: n(ai.appearances), l: `Times ${snap.client} appeared in live AI answers` });
     if (engines.length) kpis.push({ n: String(engines.length), l: `AI engines featuring ${snap.client}` });
   }
-  if (g && kpis.length < 4) kpis.push({ n: n(g.month.clicks), l: "Clicks from Google Search" });
-  if (b && b.month.calls > 0 && kpis.length < 4) kpis.push({ n: n(b.month.calls), l: "Calls from Google Maps" });
-  if (snap.actions.length && kpis.length < 4) kpis.push({ n: String(snap.actions.length), l: "Search growth actions delivered" });
-  if (snap.leads !== null && snap.leads !== undefined && kpis.length < 4) kpis.push({ n: n(snap.leads), l: "Leads from search" });
+  // Then the best of whatever else this month has (only good news), up to 4 boxes.
+  const add = (k: { n: string; l: string }) => kpis.length < 4 && kpis.push(k);
+  const topLocal = [...(snap.local ?? [])].sort((x, y) => y.solv - x.solv)[0];
+  if (topLocal) {
+    const gain = topLocal.previous ? Math.round(topLocal.solv - topLocal.previous.solv) : 0;
+    add({ n: `${Math.round(topLocal.solv)}%`, l: `Top-3 share on Google Maps for \u201c${topLocal.keyword}\u201d` });
+    if (gain > 0) add({ n: `+${gain} pts`, l: "More of the map in the top 3 than last month" });
+    else if (topLocal.buckets) {
+      const t = topLocal.buckets.top3 + topLocal.buckets.mid + topLocal.buckets.low + topLocal.buckets.none;
+      if (t) add({ n: `${topLocal.buckets.top3} of ${t}`, l: "Map search spots where you're in the top 3" });
+    }
+  }
+  if (g) add({ n: n(g.month.clicks), l: "Clicks from Google Search" });
+  if (b && b.month.calls > 0) add({ n: n(b.month.calls), l: "Calls from Google Maps" });
+  if (snap.actions.length) add({ n: String(snap.actions.length), l: "Search growth actions delivered" });
+  const tasks = snap.delivered.reduce((a, d) => a + d.items.length, 0);
+  if (tasks) add({ n: String(tasks), l: "Ongoing tasks completed this month" });
+  if (cited.length) add({ n: String(cited.length), l: `Pages of ${snap.client}'s site cited by AI` });
+  if ((snap.pr ?? []).length) add({ n: String((snap.pr ?? []).length), l: `Press release${(snap.pr ?? []).length === 1 ? "" : "s"} published` });
+  if (snap.leads !== null && snap.leads !== undefined) add({ n: n(snap.leads), l: "Leads from search" });
 
   // Deliverables grouped by type, with links.
   const byType = new Map<string, ClientSnapshot["actions"]>();

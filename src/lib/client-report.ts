@@ -2,7 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { PR_ITEM_PATTERN } from "@/lib/press-release";
 import { itemDone } from "@/lib/report-progress";
-import { gbpPositive, localPositive, type Results } from "@/lib/reports";
+import { adsActive, gbpPositive, localPositive, type AdsResult, type Results } from "@/lib/reports";
 import { supabaseUrl } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 
@@ -51,6 +51,7 @@ export type ClientSnapshot = {
   media?: { kind: "ai" | "gsc" | "pr" | "other"; url: string; caption: string | null }[];
   pr?: { title: string; url: string | null }[];
   local?: { keyword: string; platform: string; date: string; solv: number; atrp: number | null; grid: string | null; heatmap: string | null; image?: string | null; buckets?: Record<"top3" | "mid" | "low" | "none", number> | null; previous: { solv: number; atrp: number | null } | null }[] | null;
+  ads?: Omit<AdsResult, "through"> | null;
   gbp?: {
     month: { views: number; calls: number; website_clicks: number; directions: number };
     previous: { views: number; calls: number; website_clicks: number; directions: number } | null;
@@ -171,6 +172,10 @@ export async function buildSnapshot(reportId: string): Promise<ClientSnapshot> {
         }
       : null;
 
+  // Facebook / Instagram ads: shown whenever there was spend this month (auto), or forced.
+  const showAds = r.ads_display === "show" || (r.ads_display !== "hide" && adsActive(results));
+  const ads: ClientSnapshot["ads"] = results.ads && showAds ? { currency: results.ads.currency, month: results.ads.month, previous: results.ads.previous, partial_days: results.ads.partial_days, campaigns: results.ads.campaigns } : null;
+
   // Local Falcon map grids: scores and the heat map image. Same show/auto/hide rule.
   const showLocal = r.lf_display === "show" || (r.lf_display !== "hide" && localPositive(results));
   const local: ClientSnapshot["local"] =
@@ -268,5 +273,6 @@ export async function buildSnapshot(reportId: string): Promise<ClientSnapshot> {
     pr,
     gbp,
     local,
+    ads,
   };
 }

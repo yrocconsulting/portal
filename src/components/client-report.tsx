@@ -1,5 +1,6 @@
 import type { ClientSnapshot } from "@/lib/client-report";
 import { BUCKETS } from "@/lib/localfalcon/buckets";
+import { mainResult, money, RESULT_KINDS } from "@/lib/meta/format";
 import { PLATFORMS, TRACKED_PLATFORMS } from "@/lib/visibility";
 import { reportBody, reportDisplay } from "./report-fonts";
 
@@ -349,6 +350,9 @@ const CSS = `
 .cr .gstats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:26px}
 @media(max-width:620px){.cr .gstats{grid-template-columns:1fr}}
 .cr .lgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-top:26px}@media(min-width:900px){.cr .lgrid.three{grid-template-columns:repeat(3,1fr)}}@media(max-width:700px){.cr .lgrid{grid-template-columns:1fr}}
+.cr .adcamps{margin-top:18px;padding:6px 0;overflow-x:auto}.cr .adcamps:hover{transform:none}.cr .adcamps table{width:100%;border-collapse:collapse;font-size:.92rem}
+.cr .adcamps th{text-align:right;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:10px 18px;font-weight:600}.cr .adcamps th:first-child,.cr .adcamps td:first-child{text-align:left}
+.cr .adcamps td{text-align:right;padding:10px 18px;border-top:1px solid var(--line)}
 .cr .lcard{overflow:hidden;padding:0}.cr .lcard img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;background:var(--surface-2)}
 .cr .lcard .lb{padding:16px 18px}.cr .lcard .kw{font-weight:700;font-size:1.05rem}.cr .lcard .meta{color:var(--muted);font-size:.8rem;margin-top:2px}
 .cr .llegend{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:14px;font-size:.82rem;color:var(--muted)}.cr .llegend span{display:inline-flex;align-items:center;gap:6px}.cr .llegend i{width:11px;height:11px;border-radius:50%;display:inline-block}
@@ -404,6 +408,8 @@ export function ClientReport({ snap, preview = false }: { snap: ClientSnapshot; 
   const g = snap.gsc;
   const b = snap.gbp;
   const local = snap.local ?? [];
+  const ads = snap.ads ?? null;
+  const adMain = ads ? mainResult(ads.month) : null;
   const media = snap.media ?? [];
   const wins = lines(snap.headline);
   const next = lines(snap.next);
@@ -423,6 +429,10 @@ export function ClientReport({ snap, preview = false }: { snap: ClientSnapshot; 
   }
   // Then the best of whatever else this month has (only good news), up to 4 boxes.
   const add = (k: { n: string; l: string }) => kpis.length < 4 && kpis.push(k);
+  if (ads && adMain) {
+    add({ n: n(adMain.n), l: `${adMain.label} from Facebook and Instagram ads` });
+    add({ n: money(ads.month.spend / adMain.n, ads.currency, true), l: `Cost per ${adMain.one}` });
+  }
   const topLocal = [...(snap.local ?? [])].sort((x, y) => y.solv - x.solv)[0];
   if (topLocal) {
     const gain = topLocal.previous ? Math.round(topLocal.solv - topLocal.previous.solv) : 0;
@@ -704,6 +714,86 @@ export function ClientReport({ snap, preview = false }: { snap: ClientSnapshot; 
                 </div>
               ))}
             </div>
+          </div>
+        </section>
+      )}
+
+      {ads && (
+        <section className="band" data-ads>
+          <div className="wrap">
+            <div className="sec-head">
+              <span className="eyebrow">Facebook &amp; Instagram Ads</span>
+            </div>
+            <h2 className="big">{adMain ? `${n(adMain.n)} ${adMain.label.toLowerCase()} from your ads this month.` : "Your ads this month."}</h2>
+            <p className="sec-sub">
+              {ads.partial_days ? `Month in progress: compared with the same ${ads.partial_days} days of last month. ` : "Compared with last month. "}
+              {ads.month.reach ? `Your ads reached ${n(ads.month.reach)} people.` : ""}
+            </p>
+            <div className="gstats four">
+              <div className="card gstat">
+                <div className="n tnum">{money(ads.month.spend, ads.currency)}</div>
+                <div className="l">Invested in ads</div>
+              </div>
+              {RESULT_KINDS.filter(([k]) => ads.month[k] > 0).map(([k, label]) => (
+                <div key={k} className="card gstat">
+                  <div className="n tnum">{n(ads.month[k])}</div>
+                  <div className="l">{label}</div>
+                  <Change now={ads.month[k]} before={ads.previous?.[k]} />
+                </div>
+              ))}
+              {adMain && (
+                <div className="card gstat">
+                  <div className="n tnum">{money(ads.month.spend / adMain.n, ads.currency, true)}</div>
+                  <div className="l">Cost per {adMain.one}</div>
+                  {ads.previous &&
+                    ads.previous[adMain.k] > 0 &&
+                    (() => {
+                      const d = ads.month.spend / adMain.n - ads.previous.spend / ads.previous[adMain.k];
+                      if (Math.abs(d) < 0.005) return <span className="cr-chg">steady</span>;
+                      return (
+                        <span className={`cr-chg ${d < 0 ? "up" : "down"}`}>
+                          {d > 0 ? "▲" : "▼"} {money(Math.abs(d), ads.currency, true)} vs last month
+                        </span>
+                      );
+                    })()}
+                </div>
+              )}
+              <div className="card gstat">
+                <div className="n tnum">{n(ads.month.link_clicks)}</div>
+                <div className="l">Clicks to your website or offer</div>
+                <Change now={ads.month.link_clicks} before={ads.previous?.link_clicks} />
+              </div>
+              {ads.month.impressions > 0 && (
+                <div className="card gstat">
+                  <div className="n tnum">{((ads.month.link_clicks / ads.month.impressions) * 100).toFixed(2)}%</div>
+                  <div className="l">Of people who saw an ad clicked</div>
+                </div>
+              )}
+            </div>
+            {ads.campaigns.length > 0 && (
+              <div className="card adcamps">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Campaign</th>
+                      <th>Invested</th>
+                      <th>Clicks</th>
+                      <th>Results</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ads.campaigns.map((c) => (
+                      <tr key={c.name}>
+                        <td>{c.name}</td>
+                        <td className="tnum">{money(c.spend, ads.currency)}</td>
+                        <td className="tnum">{n(c.link_clicks)}</td>
+                        <td className="tnum">{n(c.results)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </section>
       )}

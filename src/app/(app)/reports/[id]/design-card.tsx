@@ -95,6 +95,9 @@ export function DesignCard({
   lfDisplay,
   lfAuto,
   hasLf,
+  adsDisplay,
+  adsAuto,
+  hasAds,
   media,
   quotes,
   clientName,
@@ -112,6 +115,9 @@ export function DesignCard({
   lfDisplay: string;
   lfAuto: boolean;
   hasLf: boolean;
+  adsDisplay: string;
+  adsAuto: boolean;
+  hasAds: boolean;
   media: DesignMedia[];
   quotes: DesignQuote[];
   clientName: string;
@@ -120,6 +126,7 @@ export function DesignCard({
   const [gsc, setGsc] = useState(gscDisplay);
   const [gbp, setGbp] = useState(gbpDisplay);
   const [lf, setLf] = useState(lfDisplay);
+  const [ads, setAds] = useState(adsDisplay);
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok?: string; error?: string } | null>(null);
 
@@ -141,6 +148,7 @@ export function DesignCard({
   const showing = gsc === "show" || (gsc === "auto" && gscAuto);
   const showingGbp = gbp === "show" || (gbp === "auto" && gbpAuto);
   const showingLf = lf === "show" || (lf === "auto" && lfAuto);
+  const showingAds = ads === "show" || (ads === "auto" && adsAuto);
 
   async function upload(list: FileList | File[] | null) {
     if (!list?.length) return;
@@ -234,7 +242,7 @@ export function DesignCard({
         </span>
       </summary>
       <div className="space-y-6 p-4">
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[1fr_210px_210px_210px]">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[1fr_200px_200px_200px_200px]">
           <div>
             <label className="label" htmlFor="hero_title">
               Headline
@@ -293,6 +301,17 @@ export function DesignCard({
               {!hasLf ? "No Local Falcon scans this month." : showingLf ? "Showing on the report." : "Hidden: share of local voice isn't up this month."}
             </p>
           </div>
+          <div>
+            <label className="label" htmlFor="ads_display">
+              Facebook Ads
+            </label>
+            <select id="ads_display" value={ads} disabled={readOnly || !hasAds} onChange={(e) => setAds(e.target.value)} className="field">
+              <option value="auto">Automatic (when there was spend)</option>
+              <option value="show">Always show</option>
+              <option value="hide">Hide</option>
+            </select>
+            <p className="mt-1 text-xs text-muted">{!hasAds ? "No ad data for this month." : showingAds ? "Showing on the report." : "Hidden: no ad spend this month."}</p>
+          </div>
         </div>
         {!readOnly && (
           <div className="flex items-center justify-end gap-3">
@@ -302,7 +321,7 @@ export function DesignCard({
               disabled={pending}
               onClick={() =>
                 start(async () => {
-                  const r = await saveDesign(reportId, { hero_title: title, gsc_display: gsc, gbp_display: gbp, lf_display: lf });
+                  const r = await saveDesign(reportId, { hero_title: title, gsc_display: gsc, gbp_display: gbp, lf_display: lf, ads_display: ads });
                   setMsg(r.error ? { error: r.error } : { ok: "Saved." });
                 })
               }

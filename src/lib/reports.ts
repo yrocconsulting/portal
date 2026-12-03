@@ -1,5 +1,6 @@
 import "server-only";
 import { bucketCounts, type GridPoint } from "@/lib/localfalcon/buckets";
+import { addTotals, zeroTotals, type AdTotals } from "@/lib/meta/format";
 import { siteForClient } from "@/lib/gsc/match";
 import { createClient } from "@/lib/supabase/server";
 import { trackedDomain } from "@/lib/visibility";
@@ -10,8 +11,22 @@ export type Results = {
   gsc?: { site: string; month: GscMonth; previous: GscMonth | null; through?: string; partial_days?: number };
   ai?: { domain: string; report_date: string; visibility: number; appearances: number; mentions: number; links: number; prompts: number; strong_prompts: number };
   local?: LocalResult[];
+  ads?: AdsResult;
   gbp?: { month: GbpMonth; previous: GbpMonth | null; through: string; partial_days?: number; rating: number | null; reviews: number; new_reviews: number };
 };
+
+/** Facebook / Instagram ads for the month (all the client's ad accounts), vs the month before (same days while in progress). */
+export type AdsResult = {
+  currency: string | null;
+  month: AdTotals & { reach: number };
+  previous: (AdTotals & { reach: number }) | null;
+  through: string;
+  partial_days?: number;
+  campaigns: { name: string; spend: number; link_clicks: number; results: number }[];
+};
+
+/** Ads show on the client report whenever the account spent money that month (or when forced). */
+export const adsActive = (r: Results) => (r.ads?.month.spend ?? 0) > 0;
 
 /** Local Falcon: the month's last scan per keyword, compared with the last scan before the month. */
 export type LocalResult = {
@@ -136,6 +151,35 @@ export async function computeResults(
         });
       }
       if (local.length) out.local = local.sort((a, b) => b.solv - a.solv).slice(0, 8);
+    }
+  }
+
+  // Facebook / Instagram ads.
+  if (client.id) {
+    const { data: accts } = await supabase.from("meta_accounts").select("id, currency").eq("client_id", client.id).eq("hidden", false);
+    if (accts?.length) {
+      const ids = accts.map((a) => a.id);
+      const pStart = monthStart(prevMonth(month));
+      const [{ data: days }, { data: reach }, { data: camps }] = await Promise.all([
+        supabase.from("meta_daily").select("date, spend, impressions, clicks, link_clicks, leads, messages, purchases, purchase_value, calls").in("account", ids).gte("date", pStart).lte("date", end).limit(5000),
+        supabase.from("meta_months").select("month, reach").in("account", ids).gte("month", pStart).lte("month", start),
+        supabase.from("meta_campaign_months").select("campaign_name, spend, link_clicks, leads, messages, purchases, calls").in("account", ids).eq("month", start).order("spend", { ascending: false }).limit(5),
+      ]);
+      const cur = (days ?? []).filter((d) => d.date >= start);
+      if (cur.length) {
+        const through = cur.map((d) => d.date).sort().at(-1)!;
+        const partial = through < end ? Number(through.slice(8, 10)) : undefined;
+        const prev = (days ?? []).filter((d) => d.date < start && (partial === undefined || Number(d.date.slice(8, 10)) <= partial));
+        const reachFor = (m: string) => (reach ?? []).filter((r) => r.month === m).reduce((a, r) => a + Number(r.reach), 0);
+        out.ads = {
+          currency: accts[0].currency,
+          month: { ...cur.reduce((a, d) => addTotals(a, d), zeroTotals()), reach: reachFor(start) },
+          previous: prev.length ? { ...prev.reduce((a, d) => addTotals(a, d), zeroTotals()), reach: partial ? 0 : reachFor(pStart) } : null,
+          through,
+          partial_days: partial,
+          campaigns: (camps ?? []).filter((c) => Number(c.spend) > 0).map((c) => ({ name: c.campaign_name, spend: Number(c.spend), link_clicks: c.link_clicks, results: c.leads + c.messages + c.purchases + c.calls })),
+        };
+      }
     }
   }
 

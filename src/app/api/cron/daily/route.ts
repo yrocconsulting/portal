@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { sendPendingNotifications } from "@/lib/notify";
 import { syncGbp } from "@/lib/gbp/sync";
 import { syncLocalFalcon } from "@/lib/localfalcon/sync";
+import { syncMeta } from "@/lib/meta/sync";
 
 export const maxDuration = 300;
 
@@ -27,6 +28,7 @@ export async function GET(request: NextRequest) {
   result.searchConsole = await syncSearchConsole().catch((e) => ({ errors: [(e as Error).message] }));
   result.businessProfiles = await syncGbp().catch((e) => ({ errors: [(e as Error).message] }));
   result.localFalcon = await syncLocalFalcon().catch((e) => ({ errors: [(e as Error).message] }));
+  result.metaAds = await syncMeta().catch((e) => ({ errors: [(e as Error).message] }));
   // Ticket and new-review emails (and any that didn't go out right away).
   result.notifications = await sendPendingNotifications(createAdminClient()).catch((e) => ({ errors: [(e as Error).message] }));
   try {

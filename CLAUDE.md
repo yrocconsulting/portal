@@ -55,6 +55,16 @@ marketing site (`yrocconsulting/staging`). Users: internal staff (1 to 5 people)
   Admins can Remove (hide) locations the account uses for other things (`lf_locations.hidden`): kept hidden
   by the sync, never matched, their scans no longer pulled; restorable from Hidden.
   Tests: `tests/mock-localfalcon.cjs` (port 4050, LOCALFALCON_API_BASE) and `tests/e2e-localfalcon.cjs`.
+- Facebook Ads (`src/lib/meta/`, `/ads`): Meta Marketing API, read only (GET insights; never changes ads). An admin
+  pastes a Business Manager system user token (ads_read); it's checked with `/me`, stored encrypted (CREDENTIALS_KEY)
+  in app_settings `meta_ads`, and swapped weekly for a fresh 60-day token when META_APP_ID/META_APP_SECRET are set
+  (also used for appsecret_proof). Version pinned by META_GRAPH_VERSION (default v25.0). Daily sync: accounts
+  (`/me/adaccounts`), daily account totals into `meta_daily` (13 months first, then the last 28 days again), monthly
+  reach (`meta_months`, reach isn't additive) and monthly campaigns. Results use Meta's grouped action types once
+  each: lead, onsite_conversion.messaging_conversation_started_7d, omni_purchase (+ value), click_to_call_native_call_placed.
+  Accounts match clients by name unless an admin picks one; Remove hides. Client page card (only for clients with an
+  ad account), `results.ads`, client report section (`ads_display`, auto = any spend that month).
+  Tests: `tests/mock-meta.cjs` (port 4060, META_GRAPH_BASE) and `tests/e2e-ads.cjs`.
 - AI visibility: the website repo's Monday `ai-stats` job posts full ProRankTracker results to
   `/api/prt/ingest` (secret `PRT_INGEST_SECRET` here, `PORTAL_INGEST_SECRET` there). Results are stored
   by domain and joined to clients via `tracking_domain ?? domain` at read time.

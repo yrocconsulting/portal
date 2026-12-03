@@ -21,7 +21,8 @@ export function ResultsCard({ results, at }: { results: Results; at: string | nu
   const a = results.ai;
   const b = results.gbp;
   const l = results.local ?? [];
-  if (!g && !a && !b && !l.length) {
+  const ad = results.ads;
+  if (!g && !a && !b && !l.length && !ad) {
     return (
       <p className="text-sm text-muted">
         No Google Search or AI visibility data for this client and month. Connect their Search Console property or tracked domain, then refresh.
@@ -50,6 +51,15 @@ export function ResultsCard({ results, at }: { results: Results; at: string | nu
     tiles.push({ label: "Profile views", value: n(b.month.views), sub: <Delta now={b.month.views} before={b.previous?.views} /> });
     tiles.push({ label: "Google rating", value: b.rating ? b.rating.toFixed(1) : "none", sub: <span className="text-xs text-muted">{n(b.reviews)} reviews, {b.new_reviews} new</span> });
   }
+  if (ad) {
+    const cur = ad.currency;
+    const mny = (v: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: cur || "USD", maximumFractionDigits: 0 }).format(v);
+    tiles.push({ label: "Ad spend", value: mny(ad.month.spend), sub: <Delta now={ad.month.spend} before={ad.previous?.spend} fmt={mny} /> });
+    const res = ad.month.leads + ad.month.messages + ad.month.purchases + ad.month.calls;
+    const pres = ad.previous ? ad.previous.leads + ad.previous.messages + ad.previous.purchases + ad.previous.calls : undefined;
+    tiles.push({ label: "Ad results", value: n(res), sub: <Delta now={res} before={pres} /> });
+    if (res) tiles.push({ label: "Cost per result", value: mny(ad.month.spend / res), sub: pres ? <Delta now={ad.month.spend / res} before={ad.previous!.spend / pres} lowerIsBetter fmt={mny} /> : undefined });
+  }
   for (const x of l.slice(0, 3)) {
     tiles.push({
       label: `Map SoLV: ${x.keyword}`,
@@ -77,6 +87,7 @@ export function ResultsCard({ results, at }: { results: Results; at: string | nu
         )}
         {a && <>AI visibility: {a.domain}. </>}
         {b && <>Business Profile: data through {fmtDate(b.through)}. </>}
+        {ad && <>Facebook Ads: data through {fmtDate(ad.through)}{ad.partial_days ? `, vs the same ${ad.partial_days} days last month` : ""}. </>}
         {l.length > 0 && <>Local Falcon: latest scan per keyword from the 8th through the 7th of next month, vs the scan before. </>}
         {at && <>Saved {fmtDate(at)}.</>}
       </p>

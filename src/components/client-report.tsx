@@ -279,7 +279,8 @@ const CSS = `
 .cr .kpis.c3{grid-template-columns:repeat(3,1fr)}.cr .kpis.c2,.cr .kpis.c1{grid-template-columns:repeat(4,1fr)}
 .cr .kpi{background:rgba(255,255,255,.04);border:1px solid var(--hero-line);border-radius:12px;padding:18px 16px;transition:transform .25s,border-color .25s}
 .cr .kpi:hover{transform:translateY(-3px);border-color:var(--on-dark)}
-.cr .kpi .n{font-family:var(--disp);font-weight:700;font-size:clamp(2.1rem,5vw,2.9rem);line-height:1;color:var(--on-dark)}
+/* Top numbers are always green (good news), whatever the client's brand color: a red brand would read as a drop. */
+.cr .kpi .n{font-family:var(--disp);font-weight:700;font-size:clamp(2.1rem,5vw,2.9rem);line-height:1;color:#7ED957}
 .cr .kpi .l{color:var(--hero-muted);font-size:.84rem;margin-top:8px;line-height:1.35}
 @media(max-width:620px){.cr .kpis,.cr .kpis.c3,.cr .kpis.c2,.cr .kpis.c1{grid-template-columns:repeat(2,1fr)}}
 .cr section.band{padding-top:48px;padding-bottom:48px}

@@ -55,6 +55,14 @@ export async function setAdAccountClient(id: string, clientId: string | null) {
   revalidatePath("/", "layout");
 }
 
+/** Admins: hide every ad account that isn't matched to a client (restorable from Hidden). */
+export async function hideUnmatchedAdAccounts() {
+  await requireAdmin();
+  const db = await createClient();
+  await db.from("meta_accounts").update({ hidden: true }).is("client_id", null).eq("hidden", false);
+  revalidatePath("/", "layout");
+}
+
 export async function setAdAccountHidden(id: string, hidden: boolean) {
   await requireAdmin();
   const db = await createClient();

@@ -99,6 +99,16 @@ const expectedLeads = (date) => {
   await page.waitForSelector("summary:has-text('Hidden (1)')");
   ok(sql("select hidden::text from meta_accounts where id='act_333'") === "true", "removed account hidden");
 
+  // 3b. Bulk: remove every account not matched to a client, then restore one.
+  page.once("dialog", (d) => d.accept());
+  await page.click("button:has-text('Remove all 1 not matched to a client')");
+  await page.waitForSelector("summary:has-text('Hidden (2)')");
+  ok(sql("select count(*) from meta_accounts where hidden") === "2" && sql("select hidden::text from meta_accounts where id='act_111'") === "false", "bulk remove hides only unmatched accounts");
+  await page.click("summary:has-text('Hidden (2)')");
+  await page.locator("[data-hidden-accounts] li", { hasText: "Yroc Internal Testing" }).locator("button:has-text('Restore')").click();
+  await page.waitForSelector("summary:has-text('Hidden (1)')");
+  ok(sql("select hidden::text from meta_accounts where id='act_222'") === "false", "restore one");
+
   // 4. Daily cron: weekly token refresh (60-day tokens), recent days only.
   sql("update app_settings set value = jsonb_set(value, '{refreshed_at}', '\"2026-01-01T00:00:00Z\"') where key='meta_ads'");
   const before = sql("select value->>'token_enc' from app_settings where key='meta_ads'");

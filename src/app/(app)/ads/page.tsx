@@ -5,7 +5,7 @@ import { requireStaff, staffName } from "@/lib/auth";
 import { daysAgoISO, timeAgo } from "@/lib/format";
 import { addTotals, money, zeroTotals, type AdTotals } from "@/lib/meta/format";
 import { createClient } from "@/lib/supabase/server";
-import { ClientPicker, ConnectForm, DisconnectButton, HideButton, SyncButton } from "./parts";
+import { ClientPicker, ConnectForm, DisconnectButton, HideButton, HideUnmatchedButton, SyncButton } from "./parts";
 
 export const metadata: Metadata = { title: "Facebook Ads" };
 export const maxDuration = 300;
@@ -85,7 +85,12 @@ export default async function AdsPage() {
       <section className="card overflow-x-auto">
         <header className="flex items-center justify-between border-b border-line px-4 py-3">
           <h2 className="font-semibold">Ad accounts ({shown.length})</h2>
-          {unmatched > 0 && <span className="text-xs text-amber-700">{unmatched} not matched to a client</span>}
+          {unmatched > 0 && (
+            <span className="flex flex-wrap items-center gap-3">
+              <span className="text-xs text-amber-700">{unmatched} not matched to a client</span>
+              {isAdmin && <HideUnmatchedButton count={unmatched} />}
+            </span>
+          )}
         </header>
         <table className="w-full text-sm">
           <thead className="border-b border-line text-left text-xs text-muted">

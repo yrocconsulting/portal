@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { connectMeta, disconnectMeta, setAdAccountClient, setAdAccountHidden, syncMetaNow } from "./actions";
+import { connectMeta, disconnectMeta, hideUnmatchedAdAccounts, setAdAccountClient, setAdAccountHidden, syncMetaNow } from "./actions";
 
 export function ConnectForm({ connected }: { connected: boolean }) {
   const [state, action, pending] = useActionState(connectMeta, {});
@@ -63,6 +63,22 @@ export function ClientPicker({ id, clientId, clients }: { id: string; clientId: 
         </option>
       ))}
     </select>
+  );
+}
+
+export function HideUnmatchedButton({ count }: { count: number }) {
+  const [pending, start] = useTransition();
+  return (
+    <button
+      className="btn-ghost py-1 text-xs"
+      disabled={pending}
+      onClick={() => {
+        if (confirm(`Remove all ${count} ad account${count === 1 ? "" : "s"} not matched to a client? They stay in Meta; the portal stops showing and syncing them. You can restore any of them from Hidden.`))
+          start(() => hideUnmatchedAdAccounts());
+      }}
+    >
+      {pending ? "Removing..." : `Remove all ${count} not matched to a client`}
+    </button>
   );
 }
 

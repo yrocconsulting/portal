@@ -127,7 +127,7 @@ export default async function TicketsPage({ searchParams }: PageProps<"/tickets"
         ) : (
           <TicketTable
             tickets={(tickets ?? []) as TicketRow[]}
-            empty={assignee === me.id && !q && !client && !priority ? "Nothing assigned to you right now. Click Everyone to see the whole team's tickets." : "No tickets match these filters."}
+            empty={assignee === me.id && !q && !client && !priority ? "Congratulations, you're all caught up! Nothing is assigned to you right now." : "No tickets match these filters."}
           />
         )}
         <footer className="flex items-center justify-between border-t border-line px-4 py-3 text-sm text-muted">

@@ -54,7 +54,7 @@ async function signIn(page, email) {
   sql(`update tickets set assignee_id='${admin}' where title='Member task alpha'`);
   await signIn(page, "member@yroc.test");
   await page.goto(BASE + "/tickets");
-  ok((await page.textContent("main")).includes("Nothing assigned to you right now"), "friendly empty message");
+  ok((await page.textContent("main")).includes("Congratulations, you're all caught up!"), "all caught up message, still on my tickets");
   await browser.close();
   console.log("\nMy tickets e2e passed");
 })().catch((e) => {

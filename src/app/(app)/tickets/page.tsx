@@ -11,12 +11,15 @@ export const metadata: Metadata = { title: "Tickets" };
 const PAGE = 50;
 
 export default async function TicketsPage({ searchParams }: PageProps<"/tickets">) {
-  await requireStaff();
+  const me = await requireStaff();
   const sp = await searchParams;
   const get = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
   const q = get("q");
   const status = get("status") || "open";
-  const assignee = get("assignee");
+  // Plain /tickets opens on the signed-in person's tickets. Links that already filter (status, client,
+  // search) show everyone's unless they say otherwise. "all" = everyone.
+  const filtered = ["q", "status", "client", "priority", "assignee"].some((k) => typeof sp[k] === "string");
+  const assignee = typeof sp.assignee === "string" ? (sp.assignee as string) : filtered ? "all" : me.id;
   const client = get("client");
   const priority = get("priority");
   const page = Math.max(1, Number(get("page")) || 1);
@@ -26,7 +29,7 @@ export default async function TicketsPage({ searchParams }: PageProps<"/tickets"
   if (status === "open") query = query.in("status", OPEN_STATUSES);
   else if (status !== "all") query = query.eq("status", status);
   if (assignee === "none") query = query.is("assignee_id", null);
-  else if (assignee) query = query.eq("assignee_id", assignee);
+  else if (assignee && assignee !== "all") query = query.eq("assignee_id", assignee);
   if (client) query = query.eq("client_id", client);
   if (priority) query = query.eq("priority", priority);
   if (q) {
@@ -53,7 +56,21 @@ export default async function TicketsPage({ searchParams }: PageProps<"/tickets"
   return (
     <div className="mx-auto max-w-[1440px] space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold">Tickets</h1>
+        <div className="flex flex-wrap items-center gap-4">
+          <h1 className="text-2xl font-bold">Tickets</h1>
+          <nav className="inline-flex rounded-lg border border-line bg-white p-0.5 text-sm" aria-label="Whose tickets">
+            <Link href="/tickets" aria-current={assignee === me.id ? "page" : undefined} className={`rounded-md px-3 py-1 font-medium ${assignee === me.id ? "bg-ink text-white" : "text-muted hover:text-ink"}`}>
+              My tickets
+            </Link>
+            <Link
+              href={`/tickets?assignee=all${status !== "open" ? `&status=${status}` : ""}`}
+              aria-current={assignee === "all" ? "page" : undefined}
+              className={`rounded-md px-3 py-1 font-medium ${assignee === "all" ? "bg-ink text-white" : "text-muted hover:text-ink"}`}
+            >
+              Everyone
+            </Link>
+          </nav>
+        </div>
         <Link href="/tickets/new" className="btn-green">
           + New ticket
         </Link>
@@ -71,11 +88,12 @@ export default async function TicketsPage({ searchParams }: PageProps<"/tickets"
           ))}
         </select>
         <select name="assignee" defaultValue={assignee} className="field">
-          <option value="">Anyone</option>
+          <option value="all">Anyone</option>
           <option value="none">Unassigned</option>
           {(staff ?? []).map((s) => (
             <option key={s.id} value={s.id}>
               {staffName(s)}
+              {s.id === me.id ? " (me)" : ""}
             </option>
           ))}
         </select>
@@ -107,7 +125,10 @@ export default async function TicketsPage({ searchParams }: PageProps<"/tickets"
         {error ? (
           <p className="p-4 text-sm text-red-700">{error.message}</p>
         ) : (
-          <TicketTable tickets={(tickets ?? []) as TicketRow[]} empty="No tickets match these filters." />
+          <TicketTable
+            tickets={(tickets ?? []) as TicketRow[]}
+            empty={assignee === me.id && !q && !client && !priority ? "Nothing assigned to you right now. Click Everyone to see the whole team's tickets." : "No tickets match these filters."}
+          />
         )}
         <footer className="flex items-center justify-between border-t border-line px-4 py-3 text-sm text-muted">
           <span>

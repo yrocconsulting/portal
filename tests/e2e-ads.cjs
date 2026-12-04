@@ -156,6 +156,13 @@ const expectedLeads = (date) => {
   }
   ok(gone, "hidden when the team says so");
 
+  // 6b. A token without business_management (e.g. from Graph API Explorer) still syncs; only the business label is skipped.
+  await fetch(`${META}/__test/no-business-management`, { method: "POST" });
+  await page.goto(BASE + "/ads");
+  await page.click("button:has-text('Sync now')");
+  await page.waitForSelector("text=/Synced 3 ad accounts/");
+  ok(!(await page.textContent("main")).includes("business_management"), "token without business_management still syncs");
+
   // 7. Revoked token: a clear message on the page.
   await fetch(`${META}/__test/expire`, { method: "POST" });
   await page.goto(BASE + "/ads");

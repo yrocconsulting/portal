@@ -65,7 +65,15 @@ export type MetaMe = { id: string; name?: string };
 export const me = (token: string) => graph<MetaMe>(token, "/me", { fields: "id,name" });
 
 export type MetaAccount = { id: string; account_id?: string; name?: string; currency?: string; account_status?: number; business?: { name?: string } };
-export const listAccounts = (token: string) => all<MetaAccount>(token, "/me/adaccounts", { fields: "id,account_id,name,currency,account_status,business{name}" });
+/** Ad accounts the token can read. The business name needs business_management; without it, skip that label. */
+export async function listAccounts(token: string): Promise<MetaAccount[]> {
+  try {
+    return await all<MetaAccount>(token, "/me/adaccounts", { fields: "id,account_id,name,currency,account_status,business{name}" });
+  } catch (e) {
+    if (!/business_management/i.test((e as Error).message)) throw e;
+    return all<MetaAccount>(token, "/me/adaccounts", { fields: "id,account_id,name,currency,account_status" });
+  }
+}
 
 type Action = { action_type: string; value: string };
 export type InsightRow = {

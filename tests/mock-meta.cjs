@@ -56,6 +56,7 @@ http.createServer((req, res) => {
   const u = new URL(req.url, "http://127.0.0.1:4060");
   if (u.pathname === "/__test/state") return send(res, 200, { ...state, calls: state.calls.length, paths: [...new Set(state.calls)] });
   if (u.pathname === "/__test/expire") { state.expired = true; return send(res, 200, { ok: true }); }
+  if (u.pathname === "/__test/no-business-management") { state.noBusinessMgmt = true; return send(res, 200, { ok: true }); }
   const m = u.pathname.match(/^\/v[\d.]+(\/.*)$/);
   if (!m) return send(res, 404, { error: { message: "no version in path" } });
   const path = m[1];
@@ -71,7 +72,11 @@ http.createServer((req, res) => {
   const pr = u.searchParams.get("appsecret_proof");
   if (pr && pr !== crypto.createHmac("sha256", "test-secret").update(token).digest("hex")) return send(res, 400, { error: { message: "Invalid appsecret_proof", code: 100 } });
   if (path === "/me") return send(res, 200, { id: "sysuser-1", name: "Yroc Portal Reader" });
-  if (path === "/me/adaccounts") return page(res, u, ACCOUNTS);
+  if (path === "/me/adaccounts") {
+    // Tokens without business_management can't read the business field (like a token from Graph API Explorer).
+    if (state.noBusinessMgmt && /business/.test(u.searchParams.get("fields") || "")) return send(res, 400, { error: { message: "(#100) Requires business_management permission to access the field", code: 100 } });
+    return page(res, u, state.noBusinessMgmt ? ACCOUNTS.map(({ business, ...a }) => a) : ACCOUNTS);
+  }
   const ins = path.match(/^\/(act_\d+)\/insights$/);
   if (ins) {
     const acc = ins[1];

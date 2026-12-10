@@ -1,4 +1,5 @@
 import "server-only";
+import { siteUrl } from "@/lib/email/process";
 import { sendPendingNotifications } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { ClientSession } from "./auth";
@@ -51,14 +52,14 @@ export async function previewUrl(s: ClientSession, item: ClientItem): Promise<st
 }
 
 /**
- * The client's response: a note, a decision ("Needs review" / "Approved"), or both. Emails the client's
- * account manager and lead (their notify_review_response switch).
+ * The client's response: a note, a decision ("Needs review" / "Approved"), or both. A decision opens a ticket
+ * for the lead (see ticketFor); the account manager gets the review email (their notify_review_response switch).
  */
 export async function respond(s: ClientSession, id: string, decision: "needs_review" | "approved" | null, body: string): Promise<{ error?: string }> {
   const text = body.trim().slice(0, 5000);
   if (!decision && !text) return { error: "Write a note or choose Needs review or Approved." };
   const db = createAdminClient();
-  const { data: item } = await db.from("review_items").select("id, client_id").eq("id", id).eq("client_id", s.clientId).eq("archived", false).maybeSingle();
+  const { data: item } = await db.from("review_items").select("id, client_id, title, kind, ticket_id").eq("id", id).eq("client_id", s.clientId).eq("archived", false).maybeSingle();
   if (!item) return { error: "That item isn't available any more." };
   const who = s.name || s.email;
   const { error } = await db.from("review_comments").insert({ item_id: id, author_kind: "client", author_name: who, decision, body: text || null });
@@ -69,16 +70,76 @@ export async function respond(s: ClientSession, id: string, decision: "needs_rev
     .eq("id", id)
     .eq("client_id", s.clientId);
 
-  // Let the team know: account manager and lead.
+  // A decision opens a ticket for the lead (or the account manager); later notes and decisions on the same item
+  // go on that ticket while it's open. The ticket's own "new ticket" / "client reply" emails tell the assignee.
   const { data: c } = await db.from("clients").select("account_manager_id, lead_id").eq("id", s.clientId).single();
-  const people = [...new Set([c?.account_manager_id, c?.lead_id].filter((x): x is string => !!x))];
-  if (people.length) {
-    await db.from("notifications").insert(people.map((staff_id) => ({ staff_id, kind: "review_response", review_item_id: id, comment_id: null })));
-    try {
-      await sendPendingNotifications(db);
-    } catch {
-      /* the daily cron catches up */
-    }
+  const assignee = c?.lead_id ?? c?.account_manager_id ?? null;
+  let notified: string | null = null;
+  try {
+    notified = await ticketFor(db, s, item, decision, text, who, assignee);
+  } catch {
+    /* the review itself is saved; the team still gets the review email below */
+  }
+
+  // Everyone else (usually the account manager) gets the review email.
+  const people = [...new Set([c?.account_manager_id, c?.lead_id].filter((x): x is string => !!x && x !== notified))];
+  if (people.length) await db.from("notifications").insert(people.map((staff_id) => ({ staff_id, kind: "review_response", review_item_id: id, comment_id: null })));
+  try {
+    await sendPendingNotifications(db);
+  } catch {
+    /* the daily cron catches up */
   }
   return {};
+}
+
+const DECIDED = { needs_review: "Changes requested", approved: "Approved" } as const;
+
+/**
+ * Opens (or adds to) the item's ticket. Returns the staff id the ticket notifies, or null when nothing was
+ * posted to a ticket (a note with no open ticket, or no lead or account manager on the client).
+ */
+async function ticketFor(
+  db: ReturnType<typeof createAdminClient>,
+  s: ClientSession,
+  item: { id: string; title: string; kind: string; ticket_id: string | null },
+  decision: "needs_review" | "approved" | null,
+  text: string,
+  who: string,
+  assignee: string | null,
+): Promise<string | null> {
+  const line = decision ? `${who} marked this ${DECIDED[decision]}.` : `${who} added a note.`;
+  if (item.ticket_id) {
+    const { data: t } = await db.from("tickets").select("id, status, assignee_id").eq("id", item.ticket_id).maybeSingle();
+    if (t && !["done", "closed"].includes(t.status)) {
+      await db.from("ticket_comments").insert({ ticket_id: t.id, author_kind: "email", author_name: who, body: text ? `${line}\n\n${text}` : line, internal: true });
+      if (decision === "needs_review" && ["review", "waiting"].includes(t.status)) await db.from("tickets").update({ status: "in_progress" }).eq("id", t.id);
+      return t.assignee_id;
+    }
+  }
+  if (!decision || !assignee) return null;
+  const { data: contact } = await db.from("contacts").select("id").eq("client_id", s.clientId).ilike("email", s.email).limit(1).maybeSingle();
+  const base = siteUrl();
+  const description = [
+    line,
+    text ? `\nTheir notes:\n${text}` : "\nNo notes.",
+    `\n${decision === "approved" ? "Next step: deliver or publish it." : "Next step: make the changes, then click Ready for review again so they can look again."}`,
+    `\nReview page: ${base}/clients/${s.clientId}/reviews#item-${item.id}`,
+  ].join("\n");
+  const { data: t, error } = await db
+    .from("tickets")
+    .insert({
+      title: `${DECIDED[decision]}: ${item.title}`.slice(0, 200),
+      description,
+      client_id: s.clientId,
+      contact_id: contact?.id ?? null,
+      type: "request",
+      source: "client_review",
+      priority: "normal",
+      assignee_id: assignee,
+    })
+    .select("id")
+    .single();
+  if (error || !t) return null;
+  await db.from("review_items").update({ ticket_id: t.id }).eq("id", item.id).eq("client_id", s.clientId);
+  return assignee;
 }

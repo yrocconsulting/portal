@@ -131,6 +131,12 @@ async function clientLogin(page, email, password) {
   ok(sql(`select status from review_items where id='${docId}'`) === "needs_review", "status is Needs review");
   const amMail = await waitFor(async () => (await sent()).find((m) => m.toRecipients.some((t) => t.emailAddress.address === "member@yroc.test") && m.subject.includes("Needs review") && m.subject.includes("December press release")));
   ok(amMail && amMail.body.content.includes("Change the second paragraph") && amMail.body.content.includes(`/clients/${cid}/reviews`), "account manager emailed with the note and a link");
+  const tk = sql(`select t.number || '|' || t.title || '|' || coalesce(s.email,'') || '|' || t.source || '|' || coalesce(c.email,'') from review_items r join tickets t on t.id = r.ticket_id left join staff s on s.id = t.assignee_id left join contacts c on c.id = t.contact_id where r.id='${docId}'`).split("|");
+  ok(tk[1] === "Changes requested: December press release" && tk[2] === "admin@yroc.test" && tk[3] === "client_review" && tk[4] === "pat@reviewco.test", "ticket opened for the lead, linked to the contact");
+  ok(sql(`select description like '%Change the second paragraph%' from tickets where number=${tk[0]}`) === "t", "ticket has the client's notes");
+  const leadMail = await waitFor(async () => (await sent()).find((m) => m.toRecipients.some((t) => t.emailAddress.address === "admin@yroc.test") && m.subject === `New ticket for you: #${tk[0]} Changes requested: December press release`));
+  ok(leadMail, "lead gets the new ticket email");
+  ok(!(await sent()).some((m) => m.toRecipients.some((t) => t.emailAddress.address === "admin@yroc.test") && m.subject.startsWith("Review Co: Needs review")), "lead isn't emailed twice");
 
   // 6. Staff sees it, replies, and marks it ready again; client approves.
   await s.reload();
@@ -141,11 +147,17 @@ async function clientLogin(page, email, password) {
   await s.click("[data-item='December press release'] button:has-text('Ready for review again')");
   await waitFor(async () => sql(`select status from review_items where id='${docId}'`) === "pending");
   ok(sql(`select status from review_items where id='${docId}'`) === "pending", "back to waiting on the client");
+  ok(sql(`select t.status from review_items r join tickets t on t.id = r.ticket_id where r.id='${docId}'`) === "waiting", "ticket waits on the client");
   await c.goto(`${BASE}/cp/items/${docId}`);
   ok(await c.isVisible("text=Done, updated the paragraph."), "client sees our reply");
   await c.click("button:has-text('Approved')");
   await waitFor(async () => sql(`select status from review_items where id='${docId}'`) === "approved");
   ok(sql(`select status from review_items where id='${docId}'`) === "approved", "client approves");
+  ok(sql(`select count(*) from review_items r join tickets t on t.id = r.ticket_id where r.client_id='${cid}'`) === "1", "approval goes on the same open ticket");
+  await waitFor(async () => sql(`select count(*) from ticket_comments where ticket_id = (select ticket_id from review_items where id='${docId}') and body like '%marked this Approved%'`) === "1");
+  ok(sql(`select count(*) from ticket_comments where ticket_id = (select ticket_id from review_items where id='${docId}') and body like '%marked this Approved%'`) === "1", "approval added as a ticket comment");
+  await s.reload();
+  ok(await s.isVisible(`[data-item='December press release'] [data-ticket]`), "review page links the ticket");
 
   // 7. Email client: only on click, chosen contacts (primary pre-checked), reply-to the account manager.
   await s.goto(`${BASE}/clients/${cid}/reviews`);

@@ -21,6 +21,7 @@ export type StaffItem = {
   emailed_at: string | null;
   archived: boolean;
   created_at: string;
+  ticket: { number: number; status: string } | null;
   fileUrl: string | null;
   comments: Comment[];
 };
@@ -263,6 +264,12 @@ function ItemRow({ clientId, item: i, picked, onPick }: { clientId: string; item
             <span>Added {when(i.created_at)}</span>
             <span>{i.emailed_at ? `Emailed ${when(i.emailed_at)}` : "Not emailed yet"}</span>
             {i.decided_at && <span>Decided {when(i.decided_at)}</span>}
+            {i.ticket && (
+              <a href={`/tickets/${i.ticket.number}`} className="text-green-d hover:underline" data-ticket>
+                Ticket #{i.ticket.number}
+                {["done", "closed"].includes(i.ticket.status) ? " (done)" : ""}
+              </a>
+            )}
             <button className="hover:text-ink" onClick={() => setOpen(!open)}>
               {open ? "Hide notes" : `Notes (${notes.length})`}
             </button>

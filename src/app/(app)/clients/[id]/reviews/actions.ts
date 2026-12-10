@@ -88,8 +88,11 @@ export async function updateReviewItem(clientId: string, itemId: string, patch: 
   const upd: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (patch.status === "pending") Object.assign(upd, { status: "pending", decided_at: null, decided_by: null });
   if (typeof patch.archived === "boolean") upd.archived = patch.archived;
-  const { error } = await db.from("review_items").update(upd).eq("id", itemId).eq("client_id", clientId);
-  return error ? { error: error.message } : done(clientId);
+  const { data: it, error } = await db.from("review_items").update(upd).eq("id", itemId).eq("client_id", clientId).select("ticket_id").maybeSingle();
+  if (error) return { error: error.message };
+  // Sent back to the client: its open ticket waits on them.
+  if (patch.status === "pending" && it?.ticket_id) await db.from("tickets").update({ status: "waiting" }).eq("id", it.ticket_id).not("status", "in", "(done,closed)");
+  return done(clientId);
 }
 
 /** A reply from our team, shown to the client on the item. */

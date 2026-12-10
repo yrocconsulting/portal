@@ -143,7 +143,7 @@ export type Ticket = {
   status: TicketStatus;
   priority: TicketPriority;
   type: TicketType;
-  source: "manual" | "email" | "onboarding" | "claude" | "report";
+  source: "manual" | "email" | "onboarding" | "claude" | "report" | "client_review";
   assignee_id: string | null;
   created_by: string | null;
   due_date: string | null;

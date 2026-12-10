@@ -115,7 +115,9 @@ marketing site (`yrocconsulting/staging`). Users: internal staff (1 to 5 people)
   derived from CREDENTIALS_KEY. Client pages use the secret key client, so every query in `data.ts` must filter by the
   session's client_id. Files live in the private `review-files` bucket (`<client_id>/...`), served by short signed links.
   Google Docs/Sheets/Slides get PDF/Word/Excel/PowerPoint export links (need "Anyone with the link"). Staff manage it at
-  `/clients/[id]/reviews`; client decisions notify the account manager and lead (`review_response`). White-label items
+  `/clients/[id]/reviews`. A client decision opens a ticket (source `client_review`, `review_items.ticket_id`) for the
+  lead, or the account manager when there's no lead; later notes and decisions go on that ticket as client replies while
+  it's open, and Ready for review again sets it to waiting. Others on the client get the `review_response` email. White-label items
   go to the agency partner (Yroc branding is fine there; every item is downloadable). Login attempts are rate limited
   (`client_portal_attempts`). Tests: `tests/e2e-client-portal.cjs` (with mock-graph).
 - Data: server components and server actions use `src/lib/supabase/server.ts`. The browser client is

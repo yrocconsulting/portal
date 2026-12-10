@@ -34,6 +34,7 @@ const SOURCE_LABEL: Record<Ticket["source"], string> = {
   onboarding: "Onboarding checklist",
   claude: "Created by Claude",
   report: "From weekly report",
+  client_review: "Client review portal",
 };
 
 export default async function TicketPage({ params }: PageProps<"/tickets/[number]">) {

@@ -15,10 +15,23 @@ export const NOTIFICATION_KINDS = [
   ["assigned", "A ticket is assigned to me", "notify_assigned"],
   ["client_reply", "A client replies on a ticket assigned to me", "notify_client_reply"],
   ["new_review", "A client I manage or lead gets a new Google review", "notify_new_review"],
+  ["review_response", "A client I manage or lead responds in the review portal", "notify_review_response"],
 ] as const;
 
-type Row = { id: number; staff_id: string; ticket_id: string | null; kind: "assigned" | "client_reply" | "new_review"; actor_id: string | null; comment_id: string | null; review_name: string | null; created_at: string };
-type Person = { id: string; email: string; full_name: string | null; active: boolean; notify_assigned: boolean; notify_client_reply: boolean; notify_new_review: boolean };
+type Row = {
+  id: number;
+  staff_id: string;
+  ticket_id: string | null;
+  kind: "assigned" | "client_reply" | "new_review" | "review_response";
+  actor_id: string | null;
+  comment_id: string | null;
+  review_name: string | null;
+  review_item_id: string | null;
+  created_at: string;
+};
+type Person = { id: string; email: string; full_name: string | null; active: boolean; notify_assigned: boolean; notify_client_reply: boolean; notify_new_review: boolean; notify_review_response: boolean };
+type ReviewItem = { id: string; title: string; status: string; client_id: string; client: { name: string } | null; last: { author_name: string | null; decision: string | null; body: string | null } | null };
+const DECISION: Record<string, string> = { approved: "Approved", needs_review: "Needs review" };
 type Review = { name: string; reviewer: string | null; rating: number | null; comment: string | null; client: string; clientId: string | null; maps: string | null };
 const stars = (n: number | null) => (n ? `${"★".repeat(n)}${"☆".repeat(5 - n)} (${n} star${n === 1 ? "" : "s"})` : "No rating");
 type Ticket = { id: string; number: number; title: string; priority: string; due_date: string | null; description: string | null; client: { name: string } | null };
@@ -47,14 +60,15 @@ export async function sendPendingNotifications(db: SupabaseClient): Promise<{ se
     .update({ sent_at: new Date().toISOString() })
     .in("id", pending.map((p) => p.id))
     .is("sent_at", null)
-    .select("id, staff_id, ticket_id, kind, actor_id, comment_id, review_name, created_at");
+    .select("id, staff_id, ticket_id, kind, actor_id, comment_id, review_name, review_item_id, created_at");
   const rows = (claimed ?? []) as Row[];
   if (!rows.length) return { sent: 0, configured: true, errors };
 
   const ids = <T,>(xs: (T | null)[]) => [...new Set(xs.filter((x): x is T => !!x))];
   const reviewNames = ids(rows.map((r) => r.review_name));
-  const [{ data: staff }, { data: tickets }, { data: comments }, { data: reviewRows }] = await Promise.all([
-    db.from("staff").select("id, email, full_name, active, notify_assigned, notify_client_reply, notify_new_review"),
+  const itemIds = ids(rows.map((r) => r.review_item_id));
+  const [{ data: staff }, { data: tickets }, { data: comments }, { data: reviewRows }, { data: itemRows }, { data: itemComments }] = await Promise.all([
+    db.from("staff").select("id, email, full_name, active, notify_assigned, notify_client_reply, notify_new_review, notify_review_response"),
     db.from("tickets").select("id, number, title, priority, due_date, description, client:clients(name)").in("id", ids(rows.map((r) => r.ticket_id))),
     ids(rows.map((r) => r.comment_id)).length
       ? db.from("ticket_comments").select("id, body, author_name").in("id", ids(rows.map((r) => r.comment_id)))
@@ -62,7 +76,17 @@ export async function sendPendingNotifications(db: SupabaseClient): Promise<{ se
     reviewNames.length
       ? db.from("gbp_reviews").select("name, reviewer, rating, comment, loc:gbp_locations(title, maps_uri, client:clients(id, name))").in("name", reviewNames)
       : Promise.resolve({ data: [] as unknown[] }),
+    itemIds.length ? db.from("review_items").select("id, title, status, client_id, client:clients(name)").in("id", itemIds) : Promise.resolve({ data: [] as unknown[] }),
+    itemIds.length
+      ? db.from("review_comments").select("item_id, author_name, decision, body, created_at").in("item_id", itemIds).eq("author_kind", "client").order("created_at", { ascending: false })
+      : Promise.resolve({ data: [] as unknown[] }),
   ]);
+  const items = new Map<string, ReviewItem>(
+    ((itemRows ?? []) as unknown as Omit<ReviewItem, "last">[]).map((it) => [
+      it.id,
+      { ...it, last: ((itemComments ?? []) as { item_id: string; author_name: string | null; decision: string | null; body: string | null }[]).find((c) => c.item_id === it.id) ?? null },
+    ]),
+  );
   const revs = new Map<string, Review>(
     ((reviewRows ?? []) as { name: string; reviewer: string | null; rating: number | null; comment: string | null; loc: { title: string; maps_uri: string | null; client: { id: string; name: string } | null } | null }[]).map((x) => [
       x.name,
@@ -81,8 +105,10 @@ export async function sendPendingNotifications(db: SupabaseClient): Promise<{ se
   for (const [staffId, list] of byPerson) {
     const p = people.get(staffId);
     // Only active staff, and only the kinds they want.
-    const wants = (r: Row) => (r.kind === "assigned" ? p?.notify_assigned : r.kind === "client_reply" ? p?.notify_client_reply : p?.notify_new_review);
-    const exists = (r: Row) => (r.kind === "new_review" ? !!r.review_name && revs.has(r.review_name) : !!r.ticket_id && tix.has(r.ticket_id));
+    const wants = (r: Row) =>
+      r.kind === "assigned" ? p?.notify_assigned : r.kind === "client_reply" ? p?.notify_client_reply : r.kind === "review_response" ? p?.notify_review_response : p?.notify_new_review;
+    const exists = (r: Row) =>
+      r.kind === "new_review" ? !!r.review_name && revs.has(r.review_name) : r.kind === "review_response" ? !!r.review_item_id && items.has(r.review_item_id) : !!r.ticket_id && tix.has(r.ticket_id);
     const wanted = list.filter((r) => p?.active && p.email && wants(r) && exists(r));
     if (!p || !wanted.length) continue;
 
@@ -92,7 +118,19 @@ export async function sendPendingNotifications(db: SupabaseClient): Promise<{ se
     };
     let subject: string;
     let body: string;
-    if (wanted.length === 1 && wanted[0].kind === "new_review") {
+    if (wanted.length === 1 && wanted[0].kind === "review_response") {
+      const it = items.get(wanted[0].review_item_id!)!;
+      const l = it.last;
+      const what = l?.decision ? DECISION[l.decision] : "left a note";
+      subject = `${it.client?.name ?? "A client"}: ${l?.decision ? `${DECISION[l.decision]}, ` : "note on "}${it.title}`;
+      body = [
+        `${l?.author_name || "The client"} ${l?.decision ? `marked "${it.title}" as ${what}` : `left a note on "${it.title}"`} in the review portal.`,
+        "",
+        l?.body ? `"${clip(l.body, 800)}"` : "",
+        "",
+        `Open it in the portal: ${base}/clients/${it.client_id}/reviews#item-${it.id}`,
+      ].join("\n");
+    } else if (wanted.length === 1 && wanted[0].kind === "new_review") {
       const v = revs.get(wanted[0].review_name!)!;
       subject = v.rating ? `New ${v.rating}-star Google review for ${v.client}` : `New Google review for ${v.client}`;
       body = [
@@ -135,10 +173,12 @@ export async function sendPendingNotifications(db: SupabaseClient): Promise<{ se
       const fresh = wanted.filter((r) => r.kind === "assigned");
       const replies = wanted.filter((r) => r.kind === "client_reply");
       const newRevs = wanted.filter((r) => r.kind === "new_review");
+      const responses = wanted.filter((r) => r.kind === "review_response");
       subject = [
         fresh.length ? `${fresh.length} new ticket${fresh.length === 1 ? "" : "s"}` : "",
         replies.length ? `${replies.length} client repl${replies.length === 1 ? "y" : "ies"}` : "",
         newRevs.length ? `${newRevs.length} new Google review${newRevs.length === 1 ? "" : "s"}` : "",
+        responses.length ? `${responses.length} client review response${responses.length === 1 ? "" : "s"}` : "",
       ]
         .filter(Boolean)
         .join(", ")
@@ -152,6 +192,15 @@ export async function sendPendingNotifications(db: SupabaseClient): Promise<{ se
               .map((r) => {
                 const v = revs.get(r.review_name!)!;
                 return `- ${v.rating ?? "?"} stars for ${v.client}${v.reviewer ? ` from ${v.reviewer}` : ""}${v.comment ? `: "${clip(v.comment, 160)}"` : ""}`;
+              })
+              .join("\n")}`
+          : "",
+        responses.length
+          ? `Client responses in the review portal:\n${responses
+              .map((r) => {
+                const it = items.get(r.review_item_id!)!;
+                const l = it.last;
+                return `- ${it.client?.name ?? "Client"}: ${it.title} (${l?.decision ? DECISION[l.decision] : "note"})${l?.body ? `: "${clip(l.body, 160)}"` : ""} ${base}/clients/${it.client_id}/reviews`;
               })
               .join("\n")}`
           : "",

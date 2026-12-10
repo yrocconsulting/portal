@@ -1,0 +1,84 @@
+import "server-only";
+import { sendPendingNotifications } from "@/lib/notify";
+import { createAdminClient } from "@/lib/supabase/admin";
+import type { ClientSession } from "./auth";
+
+/**
+ * Everything the client review portal reads or writes. Uses the secret key, so EVERY query here is scoped
+ * to the signed-in client's id. Never pass a client id that didn't come from getClientSession().
+ */
+
+export type ClientItem = {
+  id: string;
+  title: string;
+  kind: string;
+  url: string | null;
+  file_path: string | null;
+  file_name: string | null;
+  file_type: string | null;
+  note: string | null;
+  status: "pending" | "needs_review" | "approved";
+  decided_at: string | null;
+  decided_by: string | null;
+  created_at: string;
+};
+export type ClientComment = { id: string; author_kind: "client" | "staff"; author_name: string | null; decision: string | null; body: string | null; created_at: string };
+
+const COLS = "id, title, kind, url, file_path, file_name, file_type, note, status, decided_at, decided_by, created_at";
+
+export async function listItems(s: ClientSession): Promise<ClientItem[]> {
+  const { data } = await createAdminClient().from("review_items").select(COLS).eq("client_id", s.clientId).eq("archived", false).order("created_at", { ascending: false }).limit(300);
+  return (data ?? []) as ClientItem[];
+}
+
+export async function getItem(s: ClientSession, id: string): Promise<{ item: ClientItem; comments: ClientComment[]; fileUrl: string | null } | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const db = createAdminClient();
+  const { data: item } = await db.from("review_items").select(COLS).eq("id", id).eq("client_id", s.clientId).eq("archived", false).maybeSingle();
+  if (!item) return null;
+  const [{ data: comments }, signed] = await Promise.all([
+    db.from("review_comments").select("id, author_kind, author_name, decision, body, created_at").eq("item_id", id).order("created_at"),
+    item.file_path ? db.storage.from("review-files").createSignedUrl(item.file_path, 600, { download: item.file_name ?? true }) : Promise.resolve({ data: null }),
+  ]);
+  return { item: item as ClientItem, comments: (comments ?? []) as ClientComment[], fileUrl: signed.data?.signedUrl ?? null };
+}
+
+/** A preview link (inline, not a download) for images and PDFs. */
+export async function previewUrl(s: ClientSession, item: ClientItem): Promise<string | null> {
+  if (!item.file_path || !/^(image\/|application\/pdf)/.test(item.file_type ?? "")) return null;
+  const { data } = await createAdminClient().storage.from("review-files").createSignedUrl(item.file_path, 600);
+  return data?.signedUrl ?? null;
+}
+
+/**
+ * The client's response: a note, a decision ("Needs review" / "Approved"), or both. Emails the client's
+ * account manager and lead (their notify_review_response switch).
+ */
+export async function respond(s: ClientSession, id: string, decision: "needs_review" | "approved" | null, body: string): Promise<{ error?: string }> {
+  const text = body.trim().slice(0, 5000);
+  if (!decision && !text) return { error: "Write a note or choose Needs review or Approved." };
+  const db = createAdminClient();
+  const { data: item } = await db.from("review_items").select("id, client_id").eq("id", id).eq("client_id", s.clientId).eq("archived", false).maybeSingle();
+  if (!item) return { error: "That item isn't available any more." };
+  const who = s.name || s.email;
+  const { error } = await db.from("review_comments").insert({ item_id: id, author_kind: "client", author_name: who, decision, body: text || null });
+  if (error) return { error: "Couldn't save that. Please try again." };
+  await db
+    .from("review_items")
+    .update(decision ? { status: decision, decided_at: new Date().toISOString(), decided_by: who, updated_at: new Date().toISOString() } : { updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("client_id", s.clientId);
+
+  // Let the team know: account manager and lead.
+  const { data: c } = await db.from("clients").select("account_manager_id, lead_id").eq("id", s.clientId).single();
+  const people = [...new Set([c?.account_manager_id, c?.lead_id].filter((x): x is string => !!x))];
+  if (people.length) {
+    await db.from("notifications").insert(people.map((staff_id) => ({ staff_id, kind: "review_response", review_item_id: id, comment_id: null })));
+    try {
+      await sendPendingNotifications(db);
+    } catch {
+      /* the daily cron catches up */
+    }
+  }
+  return {};
+}

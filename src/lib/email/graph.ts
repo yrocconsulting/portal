@@ -121,6 +121,25 @@ export async function sendMail(cfg: MailConfig, to: string, subject: string, tex
   });
 }
 
+/**
+ * Email to a client (the review portal's "Email client" button only, always triggered by a person).
+ * Sent from the no-reply mailbox; replies go to replyTo (the account manager).
+ */
+export async function sendClientMail(cfg: MailConfig, to: string[], subject: string, text: string, replyTo: string | null): Promise<void> {
+  await graph(cfg, `${mb(cfg.noreply)}/sendMail`, {
+    method: "POST",
+    body: JSON.stringify({
+      message: {
+        subject,
+        body: { contentType: "Text", content: text },
+        toRecipients: to.map((address) => ({ emailAddress: { address } })),
+        ...(replyTo ? { replyTo: [{ emailAddress: { address: replyTo } }] } : {}),
+      },
+      saveToSentItems: true,
+    }),
+  });
+}
+
 /** Change notifications for new mail. Mail subscriptions last at most about 7 days; we renew daily. */
 export async function upsertSubscription(
   cfg: MailConfig,

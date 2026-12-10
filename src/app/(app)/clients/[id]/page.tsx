@@ -47,7 +47,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
   let tq = supabase.from("tickets").select(TICKET_ROW).eq("client_id", id).order("updated_at", { ascending: false }).limit(100);
   if (!showAll) tq = tq.in("status", OPEN_STATUSES);
 
-  const [{ data: tickets }, { data: contacts }, { data: templates }, { data: staff }, { data: packages }, { data: monthly }, { data: credRows }, { data: views }] = await Promise.all([
+  const [{ data: tickets }, { data: contacts }, { data: templates }, { data: staff }, { data: packages }, { data: monthly }, { data: credRows }, { data: views }, { count: reviewsNeeding }] = await Promise.all([
     tq,
     supabase.from("contacts").select("*").eq("client_id", id).order("is_primary", { ascending: false }).order("name"),
     supabase.from("onboarding_templates").select("id, name, onboarding_steps(count)").order("name"),
@@ -56,6 +56,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
     supabase.from("monthly_reports").select("id, month, status").eq("client_id", id).order("month", { ascending: false }).limit(24),
     supabase.from("client_credentials").select("id, client_id, kind, label, url, username, notes, updated_at, password_enc").eq("client_id", id).order("kind"),
     supabase.from("credential_views").select("action, created_at, staff:staff(full_name, email), credential:client_credentials(label, kind)").eq("client_id", id).order("created_at", { ascending: false }).limit(15),
+    supabase.from("review_items").select("id", { count: "exact", head: true }).eq("client_id", id).eq("archived", false).eq("status", "needs_review"),
   ]);
 
   // Never send encrypted passwords to the browser: only whether one exists.
@@ -117,6 +118,9 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
           <LogCheckin clientId={c.id} />
           <Link href={`/clients/${c.id}/growth`} className="btn-ghost py-1.5 text-xs">
             Growth charts
+          </Link>
+          <Link href={`/clients/${c.id}/reviews`} className="btn-ghost py-1.5 text-xs">
+            Client review{reviewsNeeding ? <span className="ml-1 rounded-full bg-amber-100 px-1.5 text-amber-900">{reviewsNeeding} need changes</span> : null}
           </Link>
           <Link href={`/drafts/new?client=${c.id}`} className="btn-ghost py-1.5 text-xs">
             Draft with Claude

@@ -13,7 +13,8 @@ marketing site (`yrocconsulting/staging`). Users: internal staff (1 to 5 people)
   on the website or used as case studies. Keep the badge visible wherever a client is shown.
 - No secrets in the repo or in chat. Supabase publishable key + URL are public by design; anything else
   (service role key, Microsoft Graph secret, Anthropic key) goes in Vercel/Supabase/GitHub secrets.
-- The portal never emails clients. The only outgoing mail is internal, sent from the no-reply mailbox
+- The portal never emails clients automatically. The one exception is the review portal's Email client button
+  (a person picks the items and contacts and clicks Send; from no-reply, reply-to the account manager). All other mail is internal, sent from the no-reply mailbox
   to active staff only: confirmations to whoever forwarded an email, and ticket notifications
   (`src/lib/notify.ts`: assigned to you, client reply on your ticket). Triggers queue them in
   `notifications`; `notifySoon()` sends after each action, the daily cron catches up. Each person picks
@@ -106,6 +107,17 @@ marketing site (`yrocconsulting/staging`). Users: internal staff (1 to 5 people)
   Work runs in `after()` and the page polls. Drafts are posted to a ticket for review; never published or sent.
   Locally: `node tests/mock-anthropic.cjs` and start next with `ANTHROPIC_BASE_URL=http://127.0.0.1:4030` (the
   sandbox sets its own ANTHROPIC_BASE_URL, which .env.local can't override).
+- Client review portal (`clients.yrocconsulting.com`, `src/app/cp`, `src/lib/client-portal/`): clients review Google Docs
+  and files and choose Needs review or Approved, with notes. `src/proxy.ts` rewrites that host (env CLIENT_PORTAL_HOST)
+  to `/cp/*` and nothing else is served there; `/cp` also works on the portal host for testing. Sign-in = any contact's
+  email on the client + one password per client (`client_portal_access`, scrypt hash, shown to staff once; a new
+  password or Turn off bumps `version`, which ends every session). Session cookie `yroc_cp` is HMAC-signed with a key
+  derived from CREDENTIALS_KEY. Client pages use the secret key client, so every query in `data.ts` must filter by the
+  session's client_id. Files live in the private `review-files` bucket (`<client_id>/...`), served by short signed links.
+  Google Docs/Sheets/Slides get PDF/Word/Excel/PowerPoint export links (need "Anyone with the link"). Staff manage it at
+  `/clients/[id]/reviews`; client decisions notify the account manager and lead (`review_response`). White-label items
+  go to the agency partner (Yroc branding is fine there; every item is downloadable). Login attempts are rate limited
+  (`client_portal_attempts`). Tests: `tests/e2e-client-portal.cjs` (with mock-graph).
 - Data: server components and server actions use `src/lib/supabase/server.ts`. The browser client is
   only for direct uploads to the private `attachments` bucket.
 - Schema: `supabase/migrations/` (new file per change). Ticket history is written by triggers into

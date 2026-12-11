@@ -233,7 +233,7 @@ export function ReportEditor({
                         </button>
                       )}
                       {(readOnly ? it.links.length > 0 || it.notes : it.links.filter(Boolean).length > 0 || it.notes || open.has(it.id)) && (
-                        <div className="grid gap-2 sm:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                           {readOnly ? (
                             <>
                               {it.links.length > 0 && (

@@ -188,7 +188,7 @@ function AddItem({ clientId, onDone }: { clientId: string; onDone: () => void })
   return (
     <section className="card p-4">
       <h2 className="mb-3 text-sm font-semibold">Add for review</h2>
-      <div className="grid gap-3 md:grid-cols-[1fr_180px]">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_180px]">
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title, e.g. December press release" className="field py-1.5 text-sm" aria-label="Title" />
         <select value={kind} onChange={(e) => setKind(e.target.value)} className="field py-1.5 text-sm" aria-label="Type">
           {Object.entries(KIND_LABEL).map(([k, v]) => (

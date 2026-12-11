@@ -98,7 +98,7 @@ export default async function Dashboard() {
         </Link>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_380px]">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-2">
           {counts.map(({ s, n }) => (
             <Link key={s} href={`/tickets?status=${s}`} className="card p-4 transition hover:border-steel/40">
@@ -218,7 +218,7 @@ export default async function Dashboard() {
         <TicketTable tickets={(mine.data ?? []) as TicketRow[]} empty="Nothing assigned to you. Nice." />
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="card">
           <header className="flex items-center justify-between border-b border-line px-4 py-3">
             <h2 className="font-semibold">Overdue</h2>

@@ -21,7 +21,7 @@ export function ClientForm({
   return (
     <form action={action} className="space-y-5">
       {client && <input type="hidden" name="id" value={client.id} />}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label className="label" htmlFor="name">
             Business name
@@ -191,7 +191,7 @@ export function ClientForm({
 
       <fieldset>
         <legend className="label">Online profiles</legend>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {LINK_FIELDS.map(([k, label]) => (
             <input key={k} name={`link_${k}`} type="url" defaultValue={client?.links?.[k] ?? ""} placeholder={`${label} link`} className="field" />
           ))}
@@ -218,7 +218,7 @@ export function ClientForm({
 
       <fieldset>
         <legend className="label">Services</legend>
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {SERVICES.map((s) => (
             <label key={s} className="flex items-center gap-2 text-sm">
               <input type="checkbox" name="services" value={s} defaultChecked={client?.services.includes(s)} className="h-4 w-4 accent-green-d" />
@@ -231,7 +231,7 @@ export function ClientForm({
       {!client && (
         <fieldset className="rounded-lg border border-line p-4">
           <legend className="px-1 text-sm font-semibold">Primary contact (optional)</legend>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <input name="contact_name" placeholder="Name" className="field" />
             <input name="contact_title" placeholder="Title" className="field" />
             <input name="contact_email" type="email" placeholder="Email" className="field" />

@@ -59,7 +59,7 @@ function AssignSelect({ step, people }: { step?: Step; people: Person[] }) {
 
 function StepFields({ step, people }: { step?: Step; people: Person[] }) {
   return (
-    <div className="grid gap-2 sm:grid-cols-[2fr_90px_110px_1.3fr]">
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-[2fr_90px_110px_1.3fr]">
       <input name="title" required defaultValue={step?.title} placeholder="Step" className="field" />
       <label className="relative">
         <input

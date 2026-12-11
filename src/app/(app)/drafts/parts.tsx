@@ -46,7 +46,7 @@ export function NewDraftForm({
   return (
     <form action={action} className="card space-y-4 p-5">
       {ticketId && <input type="hidden" name="ticket_id" value={ticketId} />}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label className="label" htmlFor="client_id">
             Client
@@ -108,7 +108,7 @@ export function AnglePicker({ id, angles, brief: initialBrief, error }: { id: st
   return (
     <div className="space-y-4">
       {error && <p className="card border-red-200 bg-red-50 p-4 text-sm text-red-800">The draft didn&apos;t finish: {error}</p>}
-      <ul className="grid gap-3 lg:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         {edits.map((x, i) => (
           <li key={i}>
             <button
@@ -135,7 +135,7 @@ export function AnglePicker({ id, angles, brief: initialBrief, error }: { id: st
       </ul>
       <div className="card space-y-3 p-4">
         <p className="text-sm font-semibold">Tweak angle {picked + 1} before writing (optional)</p>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <input value={a.headline} onChange={(e) => set({ headline: e.target.value })} className="field" aria-label="Working headline" />
           <input value={a.hook} onChange={(e) => set({ hook: e.target.value })} className="field" aria-label="Hook" />
         </div>

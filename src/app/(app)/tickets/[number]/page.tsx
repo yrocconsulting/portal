@@ -118,7 +118,7 @@ export default async function TicketPage({ params }: PageProps<"/tickets/[number
         {overdue && <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700">Overdue</span>}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_300px]">
         <div className="min-w-0 space-y-6">
           <section className="card p-6">
             <TicketText id={t.id} title={t.title} description={t.description ?? ""} />

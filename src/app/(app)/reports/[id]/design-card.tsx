@@ -32,7 +32,7 @@ function QuoteRow({ reportId, q, readOnly }: { reportId: string; q: DesignQuote;
   };
   return (
     <li className="space-y-2 rounded-lg border border-line p-3" data-quote>
-      <div className="grid gap-2 sm:grid-cols-[180px_1fr]">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[180px_1fr]">
         <select value={f.platform} disabled={readOnly} onChange={(e) => set({ platform: e.target.value })} className="field py-1.5 text-sm" aria-label="Platform">
           {f.platform === "unknown" && <option value="unknown">Platform not shown</option>}
           {PLATFORMS.map(([k, l]) => (
@@ -44,7 +44,7 @@ function QuoteRow({ reportId, q, readOnly }: { reportId: string; q: DesignQuote;
         <input value={f.prompt} readOnly={readOnly} onChange={(e) => set({ prompt: e.target.value })} placeholder="The prompt it answered (optional)" className="field py-1.5 text-sm" />
       </div>
       <textarea value={f.quote} readOnly={readOnly} onChange={(e) => set({ quote: e.target.value })} rows={3} className="field text-sm" aria-label="Quote" />
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <input value={f.note} readOnly={readOnly} onChange={(e) => set({ note: e.target.value })} placeholder="Line under the quote (optional)" className="field py-1.5 text-sm" />
         <textarea
           value={f.cited_urls}
@@ -242,7 +242,7 @@ export function DesignCard({
         </span>
       </summary>
       <div className="space-y-6 p-4">
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[1fr_200px_200px_200px_200px]">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-[1fr_200px_200px_200px_200px]">
           <div>
             <label className="label" htmlFor="hero_title">
               Headline
@@ -342,7 +342,7 @@ export function DesignCard({
             </span>
           </summary>
           {media.length > 0 && (
-            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {media.map((m) => (
                 <li key={m.id} className="overflow-hidden rounded-lg border border-line" data-media>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -451,7 +451,7 @@ export function DesignCard({
                 on a result pop-up. Or open a result in ProRankTracker, copy the AI&apos;s answer and paste it here. The exact words naming {clientName} become a quote, and any of the
                 client&apos;s pages it cited are listed as proof. Check it before publishing.
               </p>
-              <div className="grid gap-2 sm:grid-cols-[180px_1fr]">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-[180px_1fr]">
                 <select value={platform} onChange={(e) => setPlatform(e.target.value)} className="field" aria-label="Answer platform">
                   {PLATFORMS.map(([k, l]) => (
                     <option key={k} value={k}>

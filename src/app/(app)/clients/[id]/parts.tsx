@@ -12,7 +12,7 @@ export function AddContactForm({ clientId }: { clientId: string }) {
   return (
     <form ref={ref} action={action} className="space-y-2 border-t border-line p-4">
       <input type="hidden" name="client_id" value={clientId} />
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <input name="name" required placeholder="Name" className="field" />
         <input name="title" placeholder="Title" className="field" />
         <input name="email" type="email" placeholder="Email" className="field" />

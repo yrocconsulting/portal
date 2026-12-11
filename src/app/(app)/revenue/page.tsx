@@ -56,7 +56,7 @@ export default async function RevenuePage() {
         </p>
       </div>
 
-      <section className="grid gap-3 sm:grid-cols-3">
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="card p-5">
           <p className="text-xs font-semibold tracking-wide text-muted uppercase">Expected per month</p>
           <p className="mt-1 font-display text-4xl font-bold">{usd(total)}</p>
@@ -78,7 +78,7 @@ export default async function RevenuePage() {
         </div>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {[
           ["By package", byPackage],
           ["By lead", byLead],
@@ -152,7 +152,7 @@ export default async function RevenuePage() {
         )}
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="card">
           <h2 className="border-b border-line px-4 py-3 font-semibold">Month by month</h2>
           {(months ?? []).length ? (

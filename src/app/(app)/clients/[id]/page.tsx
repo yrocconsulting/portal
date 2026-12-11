@@ -131,7 +131,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
         <div className="min-w-0 space-y-6">
           <section className="card">
             <header className="flex items-center justify-between border-b border-line px-4 py-3">

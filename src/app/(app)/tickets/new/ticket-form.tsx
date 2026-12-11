@@ -42,7 +42,7 @@ export function TicketForm({
         </label>
         <textarea id="description" name="description" rows={6} className="field" placeholder="Context, links, what done looks like" />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label className="label" htmlFor="client_id">
             Client

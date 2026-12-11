@@ -16,7 +16,7 @@ function CredentialForm({ clientId, cred, onDone, ready }: { clientId: string; c
     <form action={action} className="space-y-2 p-4" autoComplete="off">
       {cred && <input type="hidden" name="id" value={cred.id} />}
       <input type="hidden" name="client_id" value={clientId} />
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <select name="kind" defaultValue={cred?.kind ?? "website"} className="field">
           {CREDENTIAL_KINDS.map(([k, l]) => (
             <option key={k} value={k}>

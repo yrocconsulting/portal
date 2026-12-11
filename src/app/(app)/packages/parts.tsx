@@ -23,7 +23,7 @@ export type PkgItem = {
 function ItemFields({ it, sections }: { it?: PkgItem; sections: string[] }) {
   const [kind, setKind] = useState(it?.kind ?? "check");
   return (
-    <div className="grid gap-2 sm:grid-cols-6">
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-6">
       <input name="name" defaultValue={it?.name} required placeholder="Deliverable" className="field sm:col-span-3" />
       <input name="section" defaultValue={it?.section ?? ""} list="sections" placeholder="Section" className="field sm:col-span-2" />
       <datalist id="sections">

@@ -100,7 +100,7 @@ export default async function ScanPage({ params }: PageProps<"/clients/[id]/loca
         </nav>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
         <section className="card min-w-0 self-start overflow-hidden">
           {scan.image ? (
             <a href={scan.public_url ?? scan.image} target="_blank" rel="noreferrer" className="block">

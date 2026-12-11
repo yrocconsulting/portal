@@ -78,7 +78,7 @@ export function Capture({ code }: { code: string }) {
         <p className="text-sm">
           <span className="text-muted">Prompt:</span> <b>{data.prompt}</b>
         </p>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
             <label className="label" htmlFor="cap_client">
               Client

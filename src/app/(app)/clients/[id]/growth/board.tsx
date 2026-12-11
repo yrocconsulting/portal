@@ -343,7 +343,7 @@ function ImageMaker({
     <section className="card p-4" data-image-maker>
       <h2 className="font-semibold">Marketing image</h2>
       <p className="mb-4 text-sm text-muted">A branded picture of one chart for posts and decks. The client&apos;s name is left off unless you choose to show it (only with their OK).</p>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         <div>
           <label className="label" htmlFor="img_chart">
             Chart

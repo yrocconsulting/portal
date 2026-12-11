@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { TicketTable } from "@/components/ticket-table";
 import { requireStaff, staffName } from "@/lib/auth";
-import { TICKET_ROW } from "@/lib/queries";
+import { TICKET_ROW, helperTicketIds, mineFilter } from "@/lib/queries";
 import { createClient } from "@/lib/supabase/server";
 import { OPEN_STATUSES, PRIORITIES, PRIORITY_LABEL, STATUSES, STATUS_LABEL, type TicketRow } from "@/lib/types";
 
@@ -29,7 +29,7 @@ export default async function TicketsPage({ searchParams }: PageProps<"/tickets"
   if (status === "open") query = query.in("status", OPEN_STATUSES);
   else if (status !== "all") query = query.eq("status", status);
   if (assignee === "none") query = query.is("assignee_id", null);
-  else if (assignee && assignee !== "all") query = query.eq("assignee_id", assignee);
+  else if (assignee && assignee !== "all") query = query.or(mineFilter(assignee, await helperTicketIds(supabase, assignee)));
   if (client) query = query.eq("client_id", client);
   if (priority) query = query.eq("priority", priority);
   if (q) {

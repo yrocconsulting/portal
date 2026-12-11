@@ -8,7 +8,7 @@ import { checkinStates, pickNudge } from "@/lib/checkins";
 import { TicketTable } from "@/components/ticket-table";
 import { requireStaff, staffName } from "@/lib/auth";
 import { todayCentral } from "@/lib/format";
-import { TICKET_ROW } from "@/lib/queries";
+import { TICKET_ROW, helperTicketIds, mineFilter } from "@/lib/queries";
 import { progress } from "@/lib/report-progress";
 import { monthLabel } from "@/lib/reports";
 import { randomVerse } from "@/lib/scripture";
@@ -31,9 +31,10 @@ export default async function Dashboard() {
   const month = today.slice(0, 7);
   const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", hour: "numeric", hourCycle: "h23" }).format(new Date()));
   const verse = randomVerse();
+  const helping = await helperTicketIds(supabase, me.id);
 
   const [mine, unassigned, overdue, open, myClientsRes, latestPrt] = await Promise.all([
-    supabase.from("tickets").select(TICKET_ROW).eq("assignee_id", me.id).in("status", OPEN_STATUSES).order("due_date", { ascending: true, nullsFirst: false }).limit(25),
+    supabase.from("tickets").select(TICKET_ROW).or(mineFilter(me.id, helping)).in("status", OPEN_STATUSES).order("due_date", { ascending: true, nullsFirst: false }).limit(25),
     supabase.from("tickets").select(TICKET_ROW).is("assignee_id", null).in("status", OPEN_STATUSES).order("created_at", { ascending: false }).limit(10),
     supabase.from("tickets").select(TICKET_ROW).lt("due_date", today).in("status", OPEN_STATUSES).order("due_date").limit(10),
     supabase.from("tickets").select("status, client_id, due_date").in("status", OPEN_STATUSES),

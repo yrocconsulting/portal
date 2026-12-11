@@ -21,7 +21,7 @@ import {
   type TicketEvent,
 } from "@/lib/types";
 import { deleteTicket } from "../actions";
-import { Attachments, CommentBox, DeleteCommentButton, DueDate, FieldSelect, TicketText } from "./parts";
+import { Attachments, CommentBox, DeleteCommentButton, DueDate, FieldSelect, Helpers, TicketText } from "./parts";
 
 export async function generateMetadata({ params }: PageProps<"/tickets/[number]">): Promise<Metadata> {
   const { number } = await params;
@@ -47,7 +47,7 @@ export default async function TicketPage({ params }: PageProps<"/tickets/[number
   const { data: t } = await supabase.from("tickets").select("*").eq("number", n).maybeSingle<Ticket>();
   if (!t) notFound();
 
-  const [{ data: comments }, { data: events }, { data: files }, { data: staff }, { data: clients }, client, contact] = await Promise.all([
+  const [{ data: comments }, { data: events }, { data: files }, { data: staff }, { data: clients }, client, contact, { data: helperRows }] = await Promise.all([
     supabase.from("ticket_comments").select("*").eq("ticket_id", t.id).order("created_at"),
     supabase.from("ticket_events").select("*").eq("ticket_id", t.id).order("created_at"),
     supabase.from("attachments").select("*").eq("ticket_id", t.id).order("created_at"),
@@ -55,7 +55,9 @@ export default async function TicketPage({ params }: PageProps<"/tickets/[number
     supabase.from("clients").select("id, name").order("name"),
     t.client_id ? supabase.from("clients").select("id, name, white_label, partner, domain").eq("id", t.client_id).single() : Promise.resolve({ data: null }),
     t.contact_id ? supabase.from("contacts").select("name, email, phone").eq("id", t.contact_id).single() : Promise.resolve({ data: null }),
+    supabase.from("ticket_helpers").select("staff_id").eq("ticket_id", t.id).order("created_at"),
   ]);
+  const helpers = (helperRows ?? []).map((h) => h.staff_id as string);
 
   const fileRows = (files ?? []) as Attachment[];
   const signed = fileRows.length
@@ -89,6 +91,10 @@ export default async function TicketPage({ params }: PageProps<"/tickets/[number
         return `set priority to ${PRIORITY_LABEL[d.to as keyof typeof PRIORITY_LABEL] ?? d.to}`;
       case "assignee":
         return d.to ? `assigned it to ${who(d.to)}` : "unassigned it";
+      case "helper_added":
+        return `added ${who(d.staff)} to this ticket`;
+      case "helper_removed":
+        return `removed ${who(d.staff)} from this ticket`;
       case "due_date":
         return d.to ? `set the due date to ${fmtDate(d.to)}` : "removed the due date";
       case "client":
@@ -99,7 +105,7 @@ export default async function TicketPage({ params }: PageProps<"/tickets/[number
   }
 
   const overdue = isOverdue(t.due_date, t.status);
-  const activeStaff = (staff ?? []).filter((s) => s.active || s.id === t.assignee_id);
+  const activeStaff = (staff ?? []).filter((s) => s.active || s.id === t.assignee_id || helpers.includes(s.id));
 
   return (
     <div className="mx-auto max-w-[1440px]">
@@ -172,6 +178,7 @@ export default async function TicketPage({ params }: PageProps<"/tickets/[number
               value={t.assignee_id ?? ""}
               options={[{ value: "", label: "Unassigned" }, ...activeStaff.map((s) => ({ value: s.id, label: staffName(s) }))]}
             />
+            <Helpers ticketId={t.id} assigneeId={t.assignee_id} helpers={helpers} staff={activeStaff.map((s) => ({ value: s.id, label: staffName(s) }))} />
             <FieldSelect ticketId={t.id} field="priority" label="Priority" value={t.priority} options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABEL[p] }))} />
             <DueDate ticketId={t.id} value={t.due_date ?? ""} />
             <FieldSelect

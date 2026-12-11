@@ -34,7 +34,7 @@ type ReviewItem = { id: string; title: string; status: string; client_id: string
 const DECISION: Record<string, string> = { approved: "Approved", needs_review: "Needs review" };
 type Review = { name: string; reviewer: string | null; rating: number | null; comment: string | null; client: string; clientId: string | null; maps: string | null };
 const stars = (n: number | null) => (n ? `${"★".repeat(n)}${"☆".repeat(5 - n)} (${n} star${n === 1 ? "" : "s"})` : "No rating");
-type Ticket = { id: string; number: number; title: string; priority: string; due_date: string | null; description: string | null; client: { name: string } | null };
+type Ticket = { id: string; number: number; title: string; priority: string; due_date: string | null; description: string | null; assignee_id: string | null; client: { name: string } | null };
 
 const name = (p: { full_name: string | null; email: string } | undefined) => p?.full_name?.trim() || p?.email || "Someone";
 const clip = (s: string | null | undefined, n: number) => {
@@ -69,7 +69,7 @@ export async function sendPendingNotifications(db: SupabaseClient): Promise<{ se
   const itemIds = ids(rows.map((r) => r.review_item_id));
   const [{ data: staff }, { data: tickets }, { data: comments }, { data: reviewRows }, { data: itemRows }, { data: itemComments }] = await Promise.all([
     db.from("staff").select("id, email, full_name, active, notify_assigned, notify_client_reply, notify_new_review, notify_review_response"),
-    db.from("tickets").select("id, number, title, priority, due_date, description, client:clients(name)").in("id", ids(rows.map((r) => r.ticket_id))),
+    db.from("tickets").select("id, number, title, priority, due_date, description, assignee_id, client:clients(name)").in("id", ids(rows.map((r) => r.ticket_id))),
     ids(rows.map((r) => r.comment_id)).length
       ? db.from("ticket_comments").select("id, body, author_name").in("id", ids(rows.map((r) => r.comment_id)))
       : Promise.resolve({ data: [] as { id: string; body: string; author_name: string | null }[] }),
@@ -150,7 +150,7 @@ export async function sendPendingNotifications(db: SupabaseClient): Promise<{ se
         const meta = [`Priority: ${t.priority[0].toUpperCase()}${t.priority.slice(1)}`, t.due_date ? `Due: ${day(t.due_date)}` : null].filter(Boolean).join(" · ");
         subject = `New ticket for you: #${t.number} ${t.title}`;
         body = [
-          `${r.actor_id ? name(people.get(r.actor_id)) : "The portal"} assigned you a ticket${t.client ? ` for ${t.client.name}` : ""}.`,
+          `${r.actor_id ? name(people.get(r.actor_id)) : "The portal"} ${t.assignee_id && t.assignee_id !== r.staff_id ? "added you to" : "assigned you"} a ticket${t.client ? ` for ${t.client.name}` : ""}.`,
           "",
           `#${t.number} ${t.title}`,
           meta,
@@ -162,7 +162,7 @@ export async function sendPendingNotifications(db: SupabaseClient): Promise<{ se
         const c = r.comment_id ? notes.get(r.comment_id) : null;
         subject = `Client reply on #${t.number}: ${t.title}`;
         body = [
-          `${c?.author_name?.trim() || "The client"} replied on a ticket assigned to you${t.client ? ` for ${t.client.name}` : ""}.`,
+          `${c?.author_name?.trim() || "The client"} replied on a ticket you're on${t.client ? ` for ${t.client.name}` : ""}.`,
           "",
           c ? `"${clip(c.body, 600)}"` : "",
           "",

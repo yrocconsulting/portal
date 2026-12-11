@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
-import { addComment, deleteAttachment, deleteComment, recordAttachment, updateTicketField, updateTicketText } from "../actions";
+import { addComment, deleteAttachment, deleteComment, recordAttachment, setTicketHelper, updateTicketField, updateTicketText } from "../actions";
 import { createClient } from "@/lib/supabase/client";
 import { fmtBytes } from "@/lib/format";
 
@@ -241,6 +241,53 @@ export function Attachments({ ticketId, files }: { ticketId: string; files: File
       ) : (
         <p className="text-sm text-muted">No files.</p>
       )}
+    </div>
+  );
+}
+
+/** "Also working on it": people besides the assignee. Saves on each add/remove. */
+export function Helpers({ ticketId, assigneeId, helpers, staff }: { ticketId: string; assigneeId: string | null; helpers: string[]; staff: Opt[] }) {
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState<string | null>(null);
+  const name = (id: string) => staff.find((s) => s.value === id)?.label ?? "Someone";
+  const addable = staff.filter((s) => s.value !== assigneeId && !helpers.includes(s.value));
+  const run = (id: string, on: boolean) =>
+    start(async () => {
+      setErr(null);
+      try {
+        await setTicketHelper(ticketId, id, on);
+      } catch (x) {
+        setErr((x as Error).message);
+      }
+    });
+  return (
+    <div data-helpers>
+      <label className="label">
+        Also working on it {pending && <span className="normal-case tracking-normal text-steel">saving...</span>}
+      </label>
+      {!!helpers.length && (
+        <ul className="mb-2 flex flex-wrap gap-1.5">
+          {helpers.map((id) => (
+            <li key={id} className="flex items-center gap-1 rounded-full bg-bg px-2.5 py-1 text-xs" data-helper={name(id)}>
+              {name(id)}
+              <button className="ml-0.5 text-muted hover:text-red-700" disabled={pending} onClick={() => run(id, false)} aria-label={`Remove ${name(id)}`} title="Remove">
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {addable.length > 0 && (
+        <select className="field" value="" disabled={pending} onChange={(e) => e.target.value && run(e.target.value, true)} aria-label="Add a person">
+          <option value="">+ Add a person</option>
+          {addable.map((s) => (
+            <option key={s.value} value={s.value}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+      )}
+      {err && <p className="mt-1 text-xs text-red-700">{err}</p>}
     </div>
   );
 }

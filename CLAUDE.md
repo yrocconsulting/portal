@@ -120,6 +120,10 @@ marketing site (`yrocconsulting/staging`). Users: internal staff (1 to 5 people)
   it's open, and Ready for review again sets it to waiting. Others on the client get the `review_response` email. White-label items
   go to the agency partner (Yroc branding is fine there; every item is downloadable). Login attempts are rate limited
   (`client_portal_attempts`). Tests: `tests/e2e-client-portal.cjs` (with mock-graph).
+- Ticket helpers: `tickets.assignee_id` is the main owner; `ticket_helpers` lists others "also working on it" (new ticket
+  form checkboxes, ticket sidebar). Helpers count as "mine" everywhere (`mineFilter()` / `helperTicketIds()` in
+  `src/lib/queries.ts`), get the new-ticket email ("added you to") and client-reply emails. Triggers log
+  helper_added/helper_removed events and drop a helper who becomes the assignee. Tests: `tests/e2e-helpers.cjs`.
 - Data: server components and server actions use `src/lib/supabase/server.ts`. The browser client is
   only for direct uploads to the private `attachments` bucket.
 - Schema: `supabase/migrations/` (new file per change). Ticket history is written by triggers into

@@ -155,6 +155,7 @@ export type Ticket = {
 export type TicketRow = Ticket & {
   client: { id: string; name: string } | null;
   assignee: { id: string; full_name: string | null; email: string } | null;
+  helpers?: { staff: { id: string; full_name: string | null; email: string } | null }[];
 };
 
 export type Comment = {

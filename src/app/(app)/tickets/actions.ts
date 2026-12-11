@@ -32,9 +32,11 @@ export async function createTicket(_prev: { error?: string }, fd: FormData): Pro
       due_date: str(fd, "due_date"),
       created_by: me.id,
     })
-    .select("number")
+    .select("id, number, assignee_id")
     .single();
   if (error) return { error: error.message };
+  const helpers = [...new Set(fd.getAll("helper_ids").map(String))].filter((x) => /^[0-9a-f-]{36}$/i.test(x) && x !== data.assignee_id);
+  if (helpers.length) await supabase.from("ticket_helpers").insert(helpers.map((staff_id) => ({ ticket_id: data.id, staff_id, added_by: me.id })));
   notifySoon();
   revalidatePath("/", "layout");
   redirect(`/tickets/${data.number}`);
@@ -56,6 +58,18 @@ export async function updateTicketField(ticketId: string, field: string, value: 
   const { error } = await supabase.from("tickets").update({ [field]: allowed[field](value) }).eq("id", ticketId);
   if (error) throw new Error(error.message);
   if (field === "assignee_id") notifySoon();
+  revalidatePath("/", "layout");
+}
+
+/** "Also working on it": add or remove a person besides the assignee. They get the new-ticket email when added. */
+export async function setTicketHelper(ticketId: string, staffId: string, on: boolean) {
+  const me = await requireStaff();
+  const supabase = await createClient();
+  const { error } = on
+    ? await supabase.from("ticket_helpers").upsert({ ticket_id: ticketId, staff_id: staffId, added_by: me.id }, { onConflict: "ticket_id,staff_id", ignoreDuplicates: true })
+    : await supabase.from("ticket_helpers").delete().eq("ticket_id", ticketId).eq("staff_id", staffId);
+  if (error) throw new Error(error.message);
+  if (on) notifySoon();
   revalidatePath("/", "layout");
 }
 

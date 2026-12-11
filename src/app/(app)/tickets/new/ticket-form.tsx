@@ -131,6 +131,21 @@ export function TicketForm({
           </select>
         </div>
       </div>
+      {staff.length > 1 && (
+        <fieldset>
+          <legend className="label">Also working on it (optional)</legend>
+          <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+            {staff
+              .filter((s) => s.id !== assignee)
+              .map((s) => (
+                <label key={s.id} className="flex items-center gap-1.5 text-sm">
+                  <input type="checkbox" name="helper_ids" value={s.id} className="h-4 w-4" />
+                  {s.label}
+                </label>
+              ))}
+          </div>
+        </fieldset>
+      )}
       {state.error && <p className="text-sm text-red-700">{state.error}</p>}
       <div className="flex justify-end">
         <button className="btn-green" disabled={pending}>

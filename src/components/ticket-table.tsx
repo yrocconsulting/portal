@@ -4,6 +4,13 @@ import { staffName } from "@/lib/auth";
 import { fmtDate, isOverdue, timeAgo } from "@/lib/format";
 import type { TicketRow } from "@/lib/types";
 
+/** "Assignee + helpers", e.g. "Cory, Sam": the assignee first. */
+function people(t: TicketRow): string {
+  const extra = (t.helpers ?? []).map((h) => h.staff).filter((x): x is NonNullable<typeof x> => !!x).map((x) => staffName(x).split(" ")[0]);
+  if (!extra.length) return staffName(t.assignee);
+  return [t.assignee ? staffName(t.assignee) : null, ...extra].filter(Boolean).join(", ");
+}
+
 export function TicketTable({
   tickets,
   empty = "No tickets.",
@@ -32,7 +39,7 @@ export function TicketTable({
                     {t.title}
                   </span>
                   <span className="mt-0.5 block truncate text-xs text-muted">
-                    {[t.client?.name, staffName(t.assignee)].filter(Boolean).join(" · ")}
+                    {[t.client?.name, people(t)].filter(Boolean).join(" · ")}
                     {t.due_date && <span className={overdue ? "font-semibold text-red-700" : ""}> · due {fmtDate(t.due_date)}</span>}
                   </span>
                 </span>
@@ -89,7 +96,7 @@ export function TicketTable({
                 <td className="px-4 py-3">
                   <PriorityBadge priority={t.priority} />
                 </td>
-                <td className={`whitespace-nowrap px-4 py-3 ${t.assignee ? "" : "text-muted italic"}`}>{staffName(t.assignee)}</td>
+                <td className={`whitespace-nowrap px-4 py-3 ${t.assignee ? "" : "text-muted italic"}`}>{people(t)}</td>
                 <td className={`whitespace-nowrap px-4 py-3 ${overdue ? "font-semibold text-red-700" : "text-muted"}`}>
                   {t.due_date ? fmtDate(t.due_date) : ""}
                   {overdue && " (overdue)"}
